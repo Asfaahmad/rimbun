@@ -12,60 +12,33 @@
   ];
 
   const METHOD_DESC = {
-    BM25: 'Kecocokan leksikal dengan Sastrawi, IDF Robertson positif, k₁ = 1,2 dan b = 0,75.',
-    Semantic: 'Kemiripan kosinus vektor MiniLM-L12-v2 (384 dimensi) menggunakan kueri kalimat asli.',
-    Hybrid: 'Reciprocal Rank Fusion (k = 60, posisi mulai dari 1) tanpa menjumlahkan skor mentah.',
-    Bandingkan: 'Perbandingan sejajar tiga metode. Skor tiap metode memakai skala berbeda — klik kartu untuk menyorot ID yang sama.'
-  };
-
-  const SCORE_LABEL = {
-    BM25: 'Skor BM25',
-    Semantic: 'Skor cosine',
-    Hybrid: 'Skor RRF'
+    BM25: 'Kecocokan akar kata Sastrawi, IDF Robertson positif, k₁ = 1,2 dan b = 0,75.',
+    Semantic: 'Kemiripan kosinus vektor MiniLM multibahasa menggunakan kalimat asli.',
+    Hybrid: 'Reciprocal Rank Fusion (k = 60, posisi mulai 1) tanpa menjumlahkan skor mentah.',
+    Bandingkan: 'Perbandingan tiga metode berdampingan. Skor tiap kolom berbeda skala — klik kartu untuk menyorot dokumen yang sama.'
   };
 
   const METRIC_EXPLAIN = {
-    'P@5': 'Precision@5 mengukur proporsi artikel berlabel relevan di antara lima hasil pertama. Nilai tinggi berarti hasil teratas lebih tepat sasaran menurut aturan evaluasi Tugas 2.',
-    'Recall@5': 'Recall@5 mengukur bagian dari seluruh artikel relevan pada koleksi 350 artikel yang berhasil ditemukan dalam lima peringkat pertama.',
-    'MRR@5': 'MRR@5 (Mean Reciprocal Rank) adalah rata-rata kebalikan peringkat artikel relevan pertama di 10 kueri uji — bukan akurasi. Nilai 1,00 (100%) pada Hybrid berarti peringkat #1 selalu berlabel relevan untuk seluruh 10 kueri uji.'
-  };
-
-  const SPOTLIGHT_COPY = {
-    Q2: {
-      heading: 'Q2 · “pengelolaan limbah makanan”',
-      summary: 'Pada kueri konseptual ini, Semantic mencapai Precision@5 = 1,00 (100%) sementara BM25 berada di 0,60 (60%). Pencocokan vektor menangkap artikel sampah organik, pengelolaan sisa pangan, dan zero waste meskipun tidak mengulang frase yang persis sama.'
-    },
-    Q8: {
-      heading: 'Q8 · “perubahan iklim banjir”',
-      summary: 'Pada kueri dengan istilah literal tegas ini, BM25 dan Hybrid mencapai Precision@5 = 1,00 (100%), sedangkan Semantic di 0,60 (60%). Semantic menarik artikel iklim lebih luas (El Nino, suhu bumi) sementara BM25 menargetkan dokumen yang menyebut iklim dan banjir langsung.'
-    }
+    'P@5': 'Proporsi artikel berlabel relevan di antara lima hasil pertama.',
+    'Recall@5': 'Bagian dari seluruh artikel relevan pada koleksi yang tertangkap di lima posisi pertama.',
+    'MRR@5': 'Rata-rata kebalikan posisi hasil relevan pertama di 10 kueri (bukan akurasi). Nilai 100% berarti peringkat #1 relevan pada semua kueri uji.'
   };
 
   const GREENERS_RE = /^https:\/\/(www\.)?greeners\.co\//i;
-  const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const prefersReducedMotion = () => reducedMotionQuery.matches;
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const supportsViewTimeline = typeof CSS !== 'undefined' && CSS.supports && CSS.supports('animation-timeline: view()');
 
-  // Progressive motion activation
-  if (!prefersReducedMotion()) {
-    document.documentElement.classList.add('js-motion');
-  }
-
-  // Application State
   let info = null;
   let rows = [];
-  let currentQuery = '';
-  let hasSearched = false;
   let activeMethod = 'Semantic';
   let resultLimit = 5;
   let activeMetric = 'P@5';
-  let activeSpotlight = 'Q2';
   let selectedDocId = null;
-  let mobileCompareFilter = 'ALL';
   let requestSeq = 0;
   let activeController = null;
-  let barsInView = false;
+  let suppressDialogFocusReturn = false;
 
-  // DOM helpers (textContent only — never innerHTML with external/user strings)
+  // Safe DOM factory (textContent only — zero innerHTML with external/user data)
   function el(tag, attrs = {}, text = '') {
     const node = document.createElement(tag);
     for (const [k, v] of Object.entries(attrs)) {
@@ -79,7 +52,7 @@
     return node;
   }
 
-  function createArrowSvg(size = 14) {
+  function arrowSvg(size = 14) {
     const ns = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(ns, 'svg');
     svg.setAttribute('width', String(size));
@@ -87,321 +60,409 @@
     svg.setAttribute('viewBox', '0 0 24 24');
     svg.setAttribute('fill', 'none');
     svg.setAttribute('stroke', 'currentColor');
-    svg.setAttribute('stroke-width', '2.1');
+    svg.setAttribute('stroke-width', '2');
     svg.setAttribute('stroke-linecap', 'round');
     svg.setAttribute('stroke-linejoin', 'round');
     svg.setAttribute('aria-hidden', 'true');
-    const p = document.createElementNS(ns, 'path');
-    p.setAttribute('d', 'M7 17 17 7M9 7h8v8');
-    svg.appendChild(p);
+    const path = document.createElementNS(ns, 'path');
+    path.setAttribute('d', 'M7 17 17 7M9 7h8v8');
+    svg.appendChild(path);
     return svg;
   }
 
   function fmtPct(raw) {
     const n = Number(raw);
-    if (!Number.isFinite(n)) return '—';
-    return n.toLocaleString('id-ID', { style: 'percent', maximumFractionDigits: 2 });
+    return Number.isFinite(n)
+      ? n.toLocaleString('id-ID', { style: 'percent', maximumFractionDigits: 2 })
+      : '—';
   }
 
-  function fmtDec(raw, digits = 2) {
+  function fmtDec(raw) {
     const n = Number(raw);
-    if (!Number.isFinite(n)) return '—';
-    return n.toLocaleString('id-ID', {
-      minimumFractionDigits: digits,
-      maximumFractionDigits: digits
-    });
+    return Number.isFinite(n)
+      ? n.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+      : '—';
   }
 
   function fmtScore(raw) {
     const n = Number(raw);
-    if (!Number.isFinite(n)) return '0.00000';
-    return n.toFixed(5);
+    return Number.isFinite(n) ? n.toFixed(5) : '0.00000';
   }
 
-  function fmtCategory(cat) {
-    return String(cat || 'artikel').replace(/-/g, ' ');
+  function setStatus(text, isError = false) {
+    const wrap = $('.status-line');
+    $('#msg').textContent = text;
+    wrap.classList.toggle('is-error', Boolean(text && isError));
   }
 
-  function setStatus(message, isError = false) {
-    const msg = $('#msg');
-    msg.textContent = message;
-    msg.classList.toggle('is-error', Boolean(isError));
-  }
-
-  function setLoading(isLoading, text = 'Mencari di 350 artikel…') {
-    const ind = $('#loading-indicator');
-    const txt = $('#loading-text');
-    if (txt) txt.textContent = text;
-    if (ind) ind.hidden = !isLoading;
-  }
-
-  function smoothScrollTo(target) {
-    if (!target) return;
-    target.scrollIntoView({
-      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
-      block: 'start'
-    });
-  }
-
-  function focusSearchInput(selectText = false) {
-    const input = $('#q');
-    smoothScrollTo($('#awal'));
-    input.focus({ preventScroll: true });
-    if (selectText && input.value) input.select();
+  function setLoading(on) {
+    $('#loading-dot').hidden = !on;
+    if (on) setStatus('Mencari…', false);
   }
 
   // ========================================================================
-  // HERO PHOTO LOAD & SCROLL-LINKED GPU MOTION
+  // FLOATING NAVBAR & SCROLL FALLBACKS
   // ========================================================================
-  const heroPhoto = $('#hero-photo');
-  if (heroPhoto) {
-    if (heroPhoto.complete) heroPhoto.classList.add('is-loaded');
-    else heroPhoto.addEventListener('load', () => heroPhoto.classList.add('is-loaded'), { once: true });
-  }
+  let scrollRaf = false;
+  function onScrollFrame() {
+    scrollRaf = false;
+    document.body.classList.toggle('nav-floating', window.scrollY > 48);
 
-  document.addEventListener('visibilitychange', () => {
-    document.documentElement.classList.toggle('tab-hidden', document.hidden);
-  });
-
-  let scrollTicking = false;
-  function updateScrollEffects() {
-    scrollTicking = false;
-    if (document.hidden) return;
-
-    const hero = $('#awal');
-    const storyStage = $('#story-stage');
-
-    if (prefersReducedMotion()) {
-      if (heroPhoto) {
-        heroPhoto.style.setProperty('--hero-y', '0px');
-        heroPhoto.style.setProperty('--hero-s', '1');
-      }
-      if (storyStage) storyStage.style.setProperty('--unfold', '1');
-      return;
-    }
-
-    // 1. Hero parallax (restricted to hero area, max scale 1.06)
-    if (hero && heroPhoto) {
-      const h = hero.offsetHeight || window.innerHeight;
-      const y = window.scrollY;
-      if (y <= h * 1.15) {
-        const p = Math.min(Math.max(y / h, 0), 1);
-        heroPhoto.style.setProperty('--hero-y', (p * 56).toFixed(1) + 'px');
-        heroPhoto.style.setProperty('--hero-s', (1 + p * 0.06).toFixed(4));
-      }
-    }
-
-    // 2. Scene 2 Contoh Q2 sheets unfolding (desktop only)
-    if (storyStage) {
-      if (window.innerWidth < 900) {
-        storyStage.style.setProperty('--unfold', '1');
-      } else {
-        const rect = storyStage.getBoundingClientRect();
-        const vh = window.innerHeight || 900;
-        const start = vh * 0.94;
-        const end = vh * 0.36;
-        const raw = (start - rect.top) / (start - end);
-        const clamped = Math.min(Math.max(raw, 0), 1);
-        // Smoothstep easing
-        const eased = clamped * clamped * (3 - 2 * clamped);
-        storyStage.style.setProperty('--unfold', eased.toFixed(3));
-      }
+    // Fallback sun parallax if CSS scroll-timeline is unsupported
+    if (!supportsViewTimeline && !reducedMotion.matches) {
+      const vh = window.innerHeight || 800;
+      const p = Math.min(Math.max(window.scrollY / (vh * 0.8), 0), 1);
+      $('#sun').style.setProperty('--sun-p', p.toFixed(4));
     }
   }
 
-  function requestScrollTick() {
-    if (!scrollTicking) {
-      scrollTicking = true;
-      window.requestAnimationFrame(updateScrollEffects);
+  window.addEventListener('scroll', () => {
+    if (!scrollRaf) {
+      scrollRaf = true;
+      window.requestAnimationFrame(onScrollFrame);
     }
-  }
+  }, { passive: true });
+  onScrollFrame();
 
-  window.addEventListener('scroll', requestScrollTick, { passive: true });
-  window.addEventListener('resize', requestScrollTick, { passive: true });
-  reducedMotionQuery.addEventListener('change', () => {
-    document.documentElement.classList.toggle('js-motion', !prefersReducedMotion());
-    requestScrollTick();
-  });
-
-  // Reveal Observer with guaranteed visible fallback
-  function initObservers() {
-    const reveals = $$('.reveal');
-    if (!('IntersectionObserver' in window) || prefersReducedMotion()) {
-      reveals.forEach(n => n.classList.add('is-visible'));
-      barsInView = true;
-      const bars = $('#bars');
-      if (bars) bars.classList.add('is-animated');
-      return;
-    }
-
-    const revealObs = new IntersectionObserver(entries => {
+  // IntersectionObserver fallback for .lift-item when CSS view timeline unsupported
+  function initLiftFallback() {
+    if (supportsViewTimeline || reducedMotion.matches || !('IntersectionObserver' in window)) return;
+    document.documentElement.classList.add('js-io');
+    const obs = new IntersectionObserver(entries => {
       for (const entry of entries) {
         if (entry.isIntersecting) {
-          entry.target.classList.add('is-visible');
-          revealObs.unobserve(entry.target);
+          entry.target.classList.add('is-in');
+          obs.unobserve(entry.target);
         }
       }
-    }, { threshold: 0.06, rootMargin: '0px 0px -4% 0px' });
+    }, { threshold: 0.12 });
 
-    reveals.forEach(node => {
-      const rect = node.getBoundingClientRect();
-      if (rect.top < window.innerHeight * 0.96) {
-        node.classList.add('is-visible');
-      } else {
-        revealObs.observe(node);
-      }
-    });
-
-    // Evaluation bars animation on viewport entry
-    const barsEl = $('#bars');
-    if (barsEl) {
-      const barObs = new IntersectionObserver(entries => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            barsInView = true;
-            barsEl.classList.add('is-animated');
-            barObs.unobserve(barsEl);
-          }
-        }
-      }, { threshold: 0.2 });
-      barObs.observe(barsEl);
-    }
-
-    // Method chapter spy for sticky conceptual SVG
-    const chapters = $$('.method-chapter');
-    if (chapters.length) {
-      const chapObs = new IntersectionObserver(entries => {
-        let best = null;
-        for (const entry of entries) {
-          if (entry.isIntersecting && (!best || entry.intersectionRatio > best.intersectionRatio)) {
-            best = entry;
-          }
-        }
-        if (best) {
-          setActiveChapter(Number(best.target.dataset.step));
-        }
-      }, { threshold: [0.35, 0.6], rootMargin: '-18% 0px -32% 0px' });
-
-      chapters.forEach(c => chapObs.observe(c));
-    }
+    $$('.lift-item').forEach(node => obs.observe(node));
   }
 
-  function setActiveChapter(stepIndex) {
-    const stage = $('#diagram-stage');
-    if (stage) stage.dataset.active = String(stepIndex);
+  // ========================================================================
+  // DETERMINISTIC 7-LAYER ATMOSPHERIC MOUNTAIN CANVAS
+  // Re-renders ONLY when canvas dimensions actually change
+  // ========================================================================
+  const canvas = $('#terrain');
+  const ctx = canvas.getContext('2d');
+  let lastCanvasW = 0;
+  let lastCanvasH = 0;
 
-    $$('.chapter-pill').forEach(btn => {
-      const isAct = Number(btn.dataset.step) === stepIndex;
-      btn.classList.toggle('active', isAct);
-      btn.setAttribute('aria-selected', String(isAct));
-    });
+  function drawTerrain(force = false) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const w = Math.max(1, Math.round(canvas.clientWidth * dpr));
+    const h = Math.max(1, Math.round(canvas.clientHeight * dpr));
+    if (!force && w === lastCanvasW && h === lastCanvasH) return;
+    lastCanvasW = w;
+    lastCanvasH = h;
 
-    $$('.method-chapter').forEach(ch => {
-      ch.classList.toggle('active', Number(ch.dataset.step) === stepIndex);
-    });
-  }
+    canvas.width = w;
+    canvas.height = h;
+    ctx.clearRect(0, 0, w, h);
 
-  // Chapter pill click handlers
-  $$('.chapter-pill').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const step = Number(btn.dataset.step);
-      setActiveChapter(step);
-      const target = $(`#chapter-${step}`);
-      if (target && window.innerWidth >= 900) {
-        target.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'center' });
+    // 7 atmospheric layers: misty apricot -> terracotta -> dusky ridge -> deep evergreen #092523
+    const layers = [
+      { top: '#f4ae6b', bot: '#eba05c', baseY: 0.44, amp: 0.088, freq: 7.4, phase: 0.2, trees: 0 },
+      { top: '#e0854e', bot: '#d47443', baseY: 0.51, amp: 0.084, freq: 7.9, phase: 1.9, trees: 0 },
+      { top: '#b05b3c', bot: '#9e4c34', baseY: 0.58, amp: 0.080, freq: 8.2, phase: 3.6, trees: 0 },
+      { top: '#693c35', bot: '#593330', baseY: 0.65, amp: 0.074, freq: 8.6, phase: 5.2, trees: 0 },
+      { top: '#2c453f', bot: '#233b36', baseY: 0.72, amp: 0.068, freq: 8.4, phase: 6.9, trees: 0.014 },
+      { top: '#133935', bot: '#0f302d', baseY: 0.79, amp: 0.062, freq: 8.8, phase: 8.7, trees: 0.022 },
+      { top: '#092523', bot: '#092523', baseY: 0.86, amp: 0.056, freq: 8.2, phase: 10.4, trees: 0.030 }
+    ];
+
+    let seed = 79;
+    const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+
+    layers.forEach((layer, j) => {
+      const pts = new Float32Array(w + 1);
+      for (let x = 0; x <= w; x++) {
+        const t = x / w;
+        const k = t * layer.freq + layer.phase;
+        // Valley dip near center to frame the rising sun calmly
+        const valley = -0.32 * Math.pow(Math.abs(2 * t - 1), 1.55);
+        const ridge =
+          layer.baseY +
+          valley +
+          layer.amp * Math.sin(k) +
+          0.032 * Math.sin(2.1 * k + 1.1) +
+          0.013 * Math.cos(5.0 * k) +
+          0.005 * Math.sin(16.0 * k) +
+          rand() * 0.007;
+        pts[x] = ridge * h;
+      }
+
+      const grad = ctx.createLinearGradient(0, Math.min(...pts), 0, h);
+      grad.addColorStop(0, layer.top);
+      grad.addColorStop(1, layer.bot);
+
+      ctx.beginPath();
+      ctx.moveTo(0, h);
+      for (let x = 0; x <= w; x++) ctx.lineTo(x, pts[x]);
+      ctx.lineTo(w, h);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // Subtle atmospheric mist glaze on distant/mid layers
+      if (j < 4) {
+        ctx.save();
+        ctx.globalAlpha = 0.07;
+        ctx.fillStyle = '#fff2d8';
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Deterministic small pine silhouettes on foreground ridges
+      if (layer.trees > 0) {
+        ctx.fillStyle = layer.top;
+        const step = Math.max(2, Math.round(2 * dpr));
+        for (let x = 0; x < w; x += step) {
+          const r = rand();
+          const s = Math.pow(r, 2.7) * layer.trees * h;
+          if (s < 2.2) continue;
+          const y = pts[x];
+          const halfW = s * 0.24;
+          ctx.beginPath();
+          ctx.moveTo(x - halfW, y + 4);
+          ctx.lineTo(x, y - s);
+          ctx.lineTo(x + halfW, y + 4);
+          ctx.closePath();
+          ctx.fill();
+        }
       }
     });
+
+    // Subtle film grain on the painted landscape only (keeps transparent sky untouched)
+    const img = ctx.getImageData(0, 0, w, h);
+    const data = img.data;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] === 0) continue;
+      const grain = (rand() - 0.5) * 14;
+      data[i] = Math.min(255, Math.max(0, data[i] + grain));
+      data[i + 1] = Math.min(255, Math.max(0, data[i + 1] + grain));
+      data[i + 2] = Math.min(255, Math.max(0, data[i + 2] + grain));
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+
+  drawTerrain(true);
+  let resizeTimer = null;
+  window.addEventListener('resize', () => {
+    window.clearTimeout(resizeTimer);
+    resizeTimer = window.setTimeout(() => drawTerrain(false), 180);
   });
 
   // ========================================================================
-  // ADEGAN 2: DEMONSTRASI CONTOH Q2 (REAL TOP-3 FROM /find)
+  // POPOVER CONTOH PENCARIAN (KEYBOARD + OUTSIDE CLICK + FOCUS RETURN)
   // ========================================================================
-  async function loadStoryQ2() {
-    const deck = $('#story-deck');
-    if (!deck || !info) return;
+  const examplesBtn = $('#examples');
+  const suggestPop = $('#suggest');
 
-    const q2Meta = info.queries.find(q => q.query_id === 'Q2') || info.queries[1];
-    if (!q2Meta) return;
-
-    const tryBtn = $('#try-q2');
-    if (tryBtn) {
-      tryBtn.onclick = () => go(q2Meta.query);
-    }
-
-    try {
-      const res = await fetch('/find?q=' + encodeURIComponent(q2Meta.query));
-      const data = await res.json();
-      if (!Array.isArray(data) || !data.length) {
-        deck.replaceChildren(el('p', { class: 'story-placeholder' }, 'Contoh Q2 tidak tersedia di server lokal.'));
-        return;
-      }
-
-      // Compute which doc_ids appear across 2+ methods in Top-3
-      const top3 = data.filter(r => Number(r.rank) <= 3);
-      const docCounts = new Map();
-      top3.forEach(r => {
-        const set = docCounts.get(r.doc_id) || new Set();
-        set.add(r.method);
-        docCounts.set(r.doc_id, set);
-      });
-
-      const q2Per = new Map(
-        info.per.filter(x => x.query_id === 'Q2').map(x => [x.method, Number(x['P@5'])])
-      );
-
-      const captions = {
-        BM25: 'Menangkap kecocokan istilah langsung, termasuk limbah industri di luar topik pangan.',
-        Semantic: 'Unggul pada Q2 (P@5 = 1,00): memetakan konteks sampah organik & zero waste.',
-        Hybrid: 'Mengangkat D259 ke posisi #1 karena kuat di kedua daftar peringkat.'
-      };
-
-      deck.replaceChildren();
-      METHODS.forEach((m, idx) => {
-        const sheet = el('article', {
-          class: 'story-sheet' + (m === 'Semantic' ? ' is-featured' : ''),
-          dataset: { col: String(idx) }
-        });
-
-        const top = el('div', { class: 'sheet-top' });
-        top.append(el('h3', { class: 'sheet-title' }, m));
-        if (q2Per.has(m)) {
-          top.append(el('span', { class: 'sheet-p5' }, `Q2 P@5 · ${fmtPct(q2Per.get(m))}`));
-        }
-        sheet.append(top);
-
-        const ol = el('ol', { class: 'sheet-list' });
-        const items = top3
-          .filter(r => r.method === m)
-          .sort((a, b) => Number(a.rank) - Number(b.rank));
-
-        items.forEach(r => {
-          const shared = (docCounts.get(r.doc_id)?.size || 0) >= 2;
-          const li = el('li', { class: 'sheet-item' + (shared ? ' is-shared' : '') });
-          const meta = el('div', { class: 'sheet-item-meta mono-meta' });
-          meta.append(
-            el('span', { class: 'rank-badge' }, `#${Number(r.rank)}`),
-            el('span', { class: 'doc-id' }, r.doc_id),
-            el('span', {}, fmtScore(r.score))
-          );
-          if (shared) {
-            meta.append(el('span', { class: 'overlap-badge is-all' }, 'Lintas metode'));
-          }
-          li.append(meta, el('p', { class: 'sheet-item-title' }, r.title));
-          ol.append(li);
-        });
-
-        sheet.append(ol, el('p', { class: 'sheet-caption' }, captions[m]));
-        deck.append(sheet);
-      });
-
-      requestScrollTick();
-    } catch {
-      deck.replaceChildren(el('p', { class: 'story-placeholder' }, 'Gagal memuat demonstrasi Q2 dari server lokal.'));
+  function setPopover(open, returnFocus = false) {
+    suggestPop.hidden = !open;
+    examplesBtn.setAttribute('aria-expanded', String(open));
+    if (open) {
+      const first = suggestPop.querySelector('.suggest-item');
+      if (first) first.focus();
+    } else if (returnFocus) {
+      examplesBtn.focus();
     }
   }
 
+  examplesBtn.addEventListener('click', () => {
+    setPopover(suggestPop.hidden, false);
+  });
+
+  examplesBtn.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown' && suggestPop.hidden) {
+      e.preventDefault();
+      setPopover(true, false);
+    }
+  });
+
+  suggestPop.addEventListener('keydown', e => {
+    const items = $$('.suggest-item', suggestPop);
+    if (!items.length) return;
+    const idx = items.indexOf(document.activeElement);
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      items[(idx + 1) % items.length].focus();
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      items[(idx - 1 + items.length) % items.length].focus();
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      items[0].focus();
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      items[items.length - 1].focus();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      setPopover(false, true);
+    }
+  });
+
+  document.addEventListener('click', e => {
+    if (!suggestPop.hidden && !e.target.closest('#suggest, #examples')) {
+      setPopover(false, false);
+    }
+  });
+
   // ========================================================================
-  // ADEGAN 3: HASIL PENELUSURAN, OVERLAP, DAN PERBANDINGAN INTERAKTIF
+  // SEPARATE NATIVE DIALOGS (CARA KERJA & EVALUASI)
+  // ========================================================================
+  const dialogHow = $('#dialog-how');
+  const dialogEval = $('#dialog-eval');
+  const btnHow = $('#how');
+  const btnEval = $('#eval');
+
+  function openModal(dialog) {
+    setPopover(false, false);
+    if (!dialog.open) dialog.showModal();
+  }
+
+  btnHow.addEventListener('click', () => openModal(dialogHow));
+  btnEval.addEventListener('click', () => {
+    renderEval();
+    openModal(dialogEval);
+  });
+
+  $$('[data-close]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const dlg = $('#' + btn.dataset.close);
+      if (dlg && dlg.open) dlg.close();
+    });
+  });
+
+  // Close when clicking backdrop outside modal box
+  [dialogHow, dialogEval].forEach(dlg => {
+    dlg.addEventListener('click', e => {
+      const rect = dlg.getBoundingClientRect();
+      const inside =
+        e.clientX >= rect.left &&
+        e.clientX <= rect.right &&
+        e.clientY >= rect.top &&
+        e.clientY <= rect.bottom;
+      if (!inside) dlg.close();
+    });
+  });
+
+  dialogHow.addEventListener('close', () => {
+    if (!suppressDialogFocusReturn) btnHow.focus();
+    suppressDialogFocusReturn = false;
+  });
+
+  dialogEval.addEventListener('close', () => {
+    if (!suppressDialogFocusReturn) btnEval.focus();
+    suppressDialogFocusReturn = false;
+  });
+
+  // ========================================================================
+  // EVALUASI (SUMMARY + PER FROM /info — MACRO K=5 ONLY)
+  // ========================================================================
+  function renderEval() {
+    if (!info) return;
+
+    const metricWrap = $('#metric');
+    if (!metricWrap.children.length) {
+      METRICS.forEach(m => {
+        const b = el('button', {
+          type: 'button',
+          class: 'tab-btn' + (activeMetric === m.key ? ' active' : ''),
+          dataset: { metric: m.key },
+          'aria-pressed': String(activeMetric === m.key)
+        }, m.label);
+        b.addEventListener('click', () => {
+          activeMetric = m.key;
+          renderEval();
+          b.focus();
+        });
+        metricWrap.append(b);
+      });
+    } else {
+      $$('.tab-btn', metricWrap).forEach(b => {
+        const act = b.dataset.metric === activeMetric;
+        b.classList.toggle('active', act);
+        b.setAttribute('aria-pressed', String(act));
+      });
+    }
+
+    const bars = $('#bars');
+    bars.replaceChildren();
+    const ordered = METHODS
+      .map(m => info.summary.find(r => r.method === m))
+      .filter(Boolean);
+    const maxVal = Math.max(...ordered.map(r => Number(r[activeMetric]) || 0));
+
+    ordered.forEach(r => {
+      const val = Number(r[activeMetric]) || 0;
+      const item = el('div');
+      const head = el('div', { class: 'eval-row-head' });
+      head.append(
+        el('span', {}, r.method),
+        el('span', { class: 'eval-row-val' }, `${fmtPct(val)}`)
+      );
+      const track = el('div', { class: 'eval-track' });
+      const fill = el('div', {
+        class: 'eval-fill' + (val === maxVal ? ' is-top' : ''),
+        style: `--scale:${Math.min(Math.max(val, 0), 1)}`
+      });
+      track.append(fill);
+      item.append(head, track);
+      bars.append(item);
+    });
+
+    $('#explain').textContent = METRIC_EXPLAIN[activeMetric] || '';
+
+    // Per-query table (hidden inside <details> until expanded)
+    const mObj = METRICS.find(m => m.key === activeMetric) || METRICS[0];
+    const perCol = mObj.perKey;
+    $('#breakdown-col').textContent = perCol === 'RR@5' ? 'RR@5' : mObj.label;
+
+    const wrap = $('#breakdown');
+    wrap.replaceChildren();
+    const table = el('table', { class: 'breakdown-table' });
+    const thead = el('thead');
+    const hr = el('tr');
+    ['ID', 'Kueri', 'BM25', 'Semantic', 'Hybrid'].forEach((label, idx) => {
+      hr.append(el('th', { class: idx >= 2 ? 'num' : '' }, label));
+    });
+    thead.append(hr);
+
+    const tbody = el('tbody');
+    info.queries.forEach(q => {
+      const tr = el('tr');
+      const map = new Map(
+        info.per.filter(x => x.query_id === q.query_id).map(x => [x.method, Number(x[perCol])])
+      );
+
+      tr.append(el('td', { class: 'mono-tag' }, q.query_id));
+      const qTd = el('td');
+      const qBtn = el('button', { type: 'button', class: 'breakdown-qbtn' }, q.query);
+      qBtn.addEventListener('click', () => {
+        suppressDialogFocusReturn = true;
+        dialogEval.close();
+        go(q.query);
+      });
+      qTd.append(qBtn);
+      tr.append(qTd);
+
+      METHODS.forEach(m => {
+        const v = map.get(m);
+        tr.append(el('td', { class: 'num' }, perCol === 'RR@5' ? fmtDec(v) : fmtPct(v)));
+      });
+      tbody.append(tr);
+    });
+
+    table.append(thead, tbody);
+    wrap.append(table);
+  }
+
+  // ========================================================================
+  // SEARCH RESULTS & CROSS-COLUMN COMPARISON (ZERO RE-FETCH ON TAB SWITCH)
   // ========================================================================
   function computePresence(data, limit) {
     const map = new Map();
@@ -416,255 +477,73 @@
     return map;
   }
 
-  function updateToolbarUI() {
+  function syncToolbar() {
     $$('#tabs .tab-btn').forEach(btn => {
-      const isAct = btn.dataset.method === activeMethod;
-      btn.classList.toggle('active', isAct);
-      btn.setAttribute('aria-selected', String(isAct));
-      btn.tabIndex = isAct ? 0 : -1;
+      const act = btn.dataset.method === activeMethod;
+      btn.classList.toggle('active', act);
+      btn.setAttribute('aria-selected', String(act));
+      btn.tabIndex = act ? 0 : -1;
     });
 
-    $$('.results-toolbar .seg-btn').forEach(btn => {
-      const isAct = Number(btn.dataset.count) === resultLimit;
-      btn.classList.toggle('active', isAct);
-      btn.setAttribute('aria-pressed', String(isAct));
+    $$('.limit-toggle .limit-btn').forEach(btn => {
+      const act = Number(btn.dataset.count) === resultLimit;
+      btn.classList.toggle('active', act);
+      btn.setAttribute('aria-pressed', String(act));
     });
   }
 
-  function updateSelectionUI() {
+  function updateCompareHighlight() {
     const list = $('#list');
-    const banner = $('#compare-banner');
+    const note = $('#compare-note');
 
     if (activeMethod !== 'Bandingkan') {
-      banner.hidden = true;
+      note.hidden = true;
       list.classList.remove('has-selection');
       return;
     }
 
-    banner.hidden = false;
     const presence = computePresence(rows, resultLimit);
-    const presenceAll = computePresence(rows, 10);
-
-    // Ensure selectedDocId still exists in current limit
-    if (selectedDocId && !presence.has(selectedDocId)) {
-      selectedDocId = null;
-    }
+    if (selectedDocId && !presence.has(selectedDocId)) selectedDocId = null;
 
     list.classList.toggle('has-selection', Boolean(selectedDocId));
-
     $$('.result-card', list).forEach(card => {
-      const isSel = Boolean(selectedDocId && card.dataset.docId === selectedDocId);
-      card.classList.toggle('is-selected', isSel);
-      card.setAttribute('aria-pressed', String(isSel));
+      const sel = Boolean(selectedDocId && card.dataset.docId === selectedDocId);
+      card.classList.toggle('is-selected', sel);
+      card.setAttribute('aria-pressed', String(sel));
     });
 
-    banner.replaceChildren();
-    banner.classList.toggle('has-selection', Boolean(selectedDocId));
-
+    note.replaceChildren();
     if (!selectedDocId) {
-      const body = el('div', { class: 'compare-banner-body' });
-      body.append(
-        el('p', { class: 'compare-banner-title' }, 'Mode Perbandingan Sejajar'),
-        el('p', { class: 'compare-banner-detail' }, 'Klik atau tekan Enter pada salah satu kartu artikel untuk menyorot ID yang sama di kolom lain dan melihat selisih posisinya.')
-      );
-      banner.append(body);
+      note.hidden = true;
       return;
     }
 
     const entry = presence.get(selectedDocId);
-    const entryAll = presenceAll.get(selectedDocId) || {};
     const bmTotal = rows.filter(r => r.method === 'BM25').length;
-
-    const body = el('div', { class: 'compare-banner-body' });
-    body.append(
-      el('p', { class: 'compare-banner-title' }, `${selectedDocId} — ${entry.title}`)
-    );
-
-    // Explain rank deltas cleanly
-    const notes = [];
-    const presentMethods = METHODS.filter(m => entry[m] !== null);
-    const missingMethods = METHODS.filter(m => entry[m] === null);
-
-    if (entry.BM25 !== null && entry.Semantic !== null) {
-      const diff = entry.BM25 - entry.Semantic;
-      if (diff > 0) {
-        notes.push(`Semantic menempatkan artikel ini ${diff} posisi lebih tinggi daripada BM25 (#${entry.Semantic} vs #${entry.BM25}).`);
-      } else if (diff < 0) {
-        notes.push(`BM25 menempatkan artikel ini ${Math.abs(diff)} posisi lebih tinggi daripada Semantic (#${entry.BM25} vs #${entry.Semantic}).`);
-      } else {
-        notes.push(`BM25 dan Semantic menempatkan artikel ini pada posisi yang sama (#${entry.BM25}).`);
-      }
-    }
-
-    if (entry.Hybrid !== null && presentMethods.length >= 2) {
-      notes.push(`Pada Hybrid RRF artikel ini berada di posisi #${entry.Hybrid}.`);
-    }
-
-    if (missingMethods.length) {
-      const missingParts = missingMethods.map(m => {
-        if (m === 'BM25' && bmTotal === 0) return 'BM25 (tidak ada kecocokan kata kunci)';
-        if (resultLimit === 5 && entryAll[m] !== null && entryAll[m] !== undefined) {
-          return `${m} (berada di #${entryAll[m]}, di luar batas Top 5)`;
-        }
-        return `${m} (tidak masuk batas Top ${resultLimit})`;
-      });
-      notes.push(`Tidak masuk batas tampilan yang dipilih pada: ${missingParts.join('; ')}.`);
-    }
-
-    body.append(el('p', { class: 'compare-banner-detail' }, notes.join(' ')));
-
-    const pills = el('div', { class: 'compare-pills' });
-    METHODS.forEach(m => {
+    const summaryParts = METHODS.map(m => {
       const rank = entry[m];
-      const pillText = rank !== null
-        ? `${m}: #${rank}`
-        : (m === 'BM25' && bmTotal === 0 ? 'BM25: kosong' : `${m}: di luar Top ${resultLimit}`);
-      pills.append(el('span', { class: 'compare-stat' + (rank === null ? ' is-missing' : '') }, pillText));
-    });
-    body.append(pills);
-
-    const clearBtn = el('button', { type: 'button', class: 'btn-ghost' }, 'Hapus sorotan');
-    clearBtn.addEventListener('click', () => {
-      selectedDocId = null;
-      updateSelectionUI();
+      if (rank !== null) return `${m} #${rank}`;
+      return m === 'BM25' && bmTotal === 0 ? 'BM25 kosong' : `${m} di luar Top ${resultLimit}`;
     });
 
-    banner.append(body, clearBtn);
-  }
-
-  function renderMobileCompareNav() {
-    const nav = $('#mobile-compare-nav');
-    if (activeMethod !== 'Bandingkan') {
-      nav.hidden = true;
-      nav.replaceChildren();
-      return;
-    }
-
-    nav.hidden = false;
-    nav.replaceChildren();
-    const opts = [
-      { key: 'ALL', label: 'Semua kolom' },
-      { key: 'BM25', label: 'BM25' },
-      { key: 'Semantic', label: 'Semantic' },
-      { key: 'Hybrid', label: 'Hybrid' }
-    ];
-
-    opts.forEach(opt => {
-      const b = el('button', {
-        type: 'button',
-        class: 'seg-btn' + (mobileCompareFilter === opt.key ? ' active' : ''),
-        'aria-pressed': String(mobileCompareFilter === opt.key)
-      }, opt.label);
-      b.addEventListener('click', () => {
-        mobileCompareFilter = opt.key;
-        applyMobileCompareFilter();
-        renderMobileCompareNav();
-      });
-      nav.append(b);
-    });
-  }
-
-  function applyMobileCompareFilter() {
-    $$('#list .method-col').forEach(col => {
-      const m = col.dataset.method;
-      const hidden = mobileCompareFilter !== 'ALL' && m !== mobileCompareFilter;
-      col.dataset.hiddenMobile = String(hidden);
-    });
-  }
-
-  function buildResultCard(r, presence, isCompare, index, colIndex) {
-    const delay = Math.min(index * 45, 250);
-    const rankNum = Number(r.rank);
-    const cardAttrs = {
-      class: 'result-card',
-      dataset: { docId: r.doc_id, method: r.method },
-      style: `--delay:${delay}ms;--col:${colIndex + 1};--rank:${rankNum}`
-    };
-    if (isCompare) {
-      cardAttrs.tabindex = '0';
-      cardAttrs.role = 'button';
-      cardAttrs['aria-pressed'] = String(selectedDocId === r.doc_id);
-    }
-
-    const card = el('article', cardAttrs);
-
-    const meta = el('div', { class: 'card-meta' });
-    meta.append(
-      el('span', { class: 'rank-badge' }, `#${Number(r.rank)}`),
-      el('span', { class: 'doc-id' }, r.doc_id),
-      el('span', { class: 'cat-badge' }, fmtCategory(r.category))
+    note.hidden = false;
+    note.classList.add('is-active');
+    note.append(
+      el('span', {}, `${selectedDocId} — ${summaryParts.join(' · ')}`),
+      (() => {
+        const b = el('button', { type: 'button', class: 'compare-note-clear' }, 'Hapus sorotan');
+        b.addEventListener('click', () => {
+          selectedDocId = null;
+          updateCompareHighlight();
+        });
+        return b;
+      })()
     );
-
-    // Consistent cross-method ID marking
-    const p = presence.get(r.doc_id);
-    if (p) {
-      const others = METHODS.filter(m => m !== r.method && p[m] !== null);
-      const totalCount = others.length + 1;
-      if (totalCount === 3) {
-        meta.append(el('span', {
-          class: 'overlap-badge is-all',
-          title: `Muncul di BM25 #${p.BM25}, Semantic #${p.Semantic}, Hybrid #${p.Hybrid}`
-        }, '3 metode'));
-      } else if (totalCount === 2) {
-        const otherM = others[0];
-        meta.append(el('span', {
-          class: 'overlap-badge',
-          title: `Juga muncul di ${otherM} peringkat #${p[otherM]}`
-        }, `+${otherM} #${p[otherM]}`));
-      }
-    }
-
-    card.append(meta);
-    card.append(el('h3', { class: 'card-title' }, r.title));
-
-    const cleanSnippet = String(r.snippet || '').trim().replace(/[.…]+$/, '');
-    const snippetText = cleanSnippet ? cleanSnippet + '…' : '';
-    card.append(el('p', { class: 'card-snippet' }, snippetText));
-
-    const footer = el('div', { class: 'card-footer' });
-    const scoreWrap = el('span', { class: 'score-pill' });
-    scoreWrap.append(
-      document.createTextNode((SCORE_LABEL[r.method] || 'Skor') + ' '),
-      el('strong', {}, fmtScore(r.score))
-    );
-    footer.append(scoreWrap);
-
-    if (GREENERS_RE.test(String(r.url || ''))) {
-      const link = el('a', {
-        class: 'source-link',
-        href: r.url,
-        target: '_blank',
-        rel: 'noopener noreferrer'
-      });
-      link.append(el('span', {}, 'Baca di Greeners'), createArrowSvg(14));
-      link.addEventListener('click', e => e.stopPropagation());
-      footer.append(link);
-    }
-
-    card.append(footer);
-
-    if (isCompare) {
-      const toggleSelect = () => {
-        selectedDocId = selectedDocId === r.doc_id ? null : r.doc_id;
-        updateSelectionUI();
-      };
-      card.addEventListener('click', toggleSelect);
-      card.addEventListener('keydown', e => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          toggleSelect();
-        }
-      });
-    }
-
-    return card;
   }
 
   function renderResults() {
-    updateToolbarUI();
-
-    const desc = $('#desc');
-    desc.textContent = `Menampilkan Top ${resultLimit} · ${METHOD_DESC[activeMethod]}`;
+    syncToolbar();
+    $('#desc').textContent = `Top ${resultLimit} · ${METHOD_DESC[activeMethod]}`;
 
     const list = $('#list');
     const isCompare = activeMethod === 'Bandingkan';
@@ -672,67 +551,133 @@
     list.replaceChildren();
 
     const presence = computePresence(rows, resultLimit);
-    const methodsToShow = isCompare ? METHODS : [activeMethod];
+    const visibleMethods = isCompare ? METHODS : [activeMethod];
 
-    const colSubtitles = {
-      BM25: 'Leksikal · Sastrawi',
-      Semantic: 'Vektor · MiniLM',
-      Hybrid: 'RRF · k = 60'
-    };
-
-    methodsToShow.forEach((m, colIndex) => {
+    visibleMethods.forEach((m, colIdx) => {
       const col = el('div', { class: 'method-col', dataset: { method: m } });
-      const head = el('div', { class: 'col-header', style: `--col:${colIndex + 1}` });
-      head.append(el('h3', {}, m), el('span', {}, colSubtitles[m]));
-      col.append(head);
+      if (isCompare) {
+        const title = el('h3', { class: 'col-title', style: `--col:${colIdx + 1}` }, m);
+        col.append(title);
+      }
 
       const matches = rows
-        .filter(x => x.method === m && Number(x.rank) <= resultLimit)
+        .filter(r => r.method === m && Number(r.rank) <= resultLimit)
         .sort((a, b) => Number(a.rank) - Number(b.rank));
 
       if (!matches.length) {
-        const empty = el('div', { class: 'empty-card', style: `--col:${colIndex + 1}` });
-        empty.append(
-          el('strong', {}, `Tidak ada hasil ${m} untuk kueri ini.`),
-          el('span', {}, m === 'BM25'
-            ? 'Kata kunci pada kueri tidak cocok secara leksikal dengan token indeks BM25. Periksa kolom Semantic atau Hybrid.'
-            : 'Tidak ada artikel yang memenuhi kriteria metode ini.')
-        );
-        col.append(empty);
+        col.append(el('div', { class: 'empty-state', style: `--col:${colIdx + 1}` }, 'Tidak ada kata yang cocok pada metode ini.'));
       } else {
         matches.forEach((r, idx) => {
-          col.append(buildResultCard(r, presence, isCompare, idx, colIndex));
+          const rank = Number(r.rank);
+          const delay = Math.min(idx * 36, 180);
+          const attrs = {
+            class: 'result-card',
+            dataset: { docId: r.doc_id },
+            style: `--delay:${delay}ms;--col:${colIdx + 1};--rank:${rank}`
+          };
+          if (isCompare) {
+            attrs.tabindex = '0';
+            attrs.role = 'button';
+            attrs['aria-pressed'] = String(selectedDocId === r.doc_id);
+          }
+
+          const card = el('article', attrs);
+
+          const meta = el('div', { class: 'card-meta' });
+          meta.append(
+            el('span', { class: 'card-rank' }, `#${rank}`),
+            el('span', {}, r.doc_id),
+            el('span', {}, fmtScore(r.score))
+          );
+
+          const p = presence.get(r.doc_id);
+          if (p) {
+            const others = METHODS.filter(other => other !== r.method && p[other] !== null);
+            if (others.length === 2) {
+              meta.append(el('span', { class: 'card-overlap' }, '3 metode'));
+            } else if (others.length === 1) {
+              meta.append(el('span', { class: 'card-overlap' }, `+${others[0]} #${p[others[0]]}`));
+            }
+          }
+
+          card.append(meta, el('h3', { class: 'card-title' }, r.title));
+
+          const snip = String(r.snippet || '').trim().replace(/[.…]+$/, '');
+          if (snip) card.append(el('p', { class: 'card-snippet' }, snip + '…'));
+
+          if (GREENERS_RE.test(String(r.url || ''))) {
+            const foot = el('div', { class: 'card-foot' });
+            const link = el('a', {
+              class: 'card-link',
+              href: r.url,
+              target: '_blank',
+              rel: 'noopener noreferrer'
+            });
+            link.append(el('span', {}, 'Baca di Greeners'), arrowSvg(14));
+            link.addEventListener('click', e => e.stopPropagation());
+            foot.append(link);
+            card.append(foot);
+          }
+
+          if (isCompare) {
+            const toggleSel = () => {
+              selectedDocId = selectedDocId === r.doc_id ? null : r.doc_id;
+              updateCompareHighlight();
+            };
+            card.addEventListener('click', toggleSel);
+            card.addEventListener('keydown', e => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                toggleSel();
+              }
+            });
+          }
+
+          col.append(card);
         });
       }
 
       list.append(col);
     });
 
-    renderMobileCompareNav();
-    applyMobileCompareFilter();
-    updateSelectionUI();
+    updateCompareHighlight();
   }
 
   // ========================================================================
-  // SEARCH FLOW (WITH RACE-CONDITION GUARD & ABORTCONTROLLER)
+  // SEARCH REQUEST (STALE-RESPONSE GUARD + ABORTCONTROLLER)
   // ========================================================================
-  async function go(rawQuery) {
+  const qInput = $('#q');
+  const clearBtn = $('#clear-q');
+
+  function syncClearBtn() {
+    clearBtn.hidden = !qInput.value.length;
+  }
+
+  qInput.addEventListener('input', syncClearBtn);
+  clearBtn.addEventListener('click', () => {
+    qInput.value = '';
+    syncClearBtn();
+    setStatus('');
+    qInput.focus();
+  });
+
+  async function go(rawQuery, preferredMethod = null) {
     const q = String(rawQuery || '').trim();
-    const input = $('#q');
-    input.value = q;
-    updateClearBtn();
+    setPopover(false, false);
+    qInput.value = q;
+    syncClearBtn();
 
     if (!q) {
       setLoading(false);
-      setStatus('Masukkan kata kunci 1–240 karakter untuk memulai pencarian.', true);
-      input.focus();
+      setStatus('Masukkan 1–240 karakter untuk mencari.', true);
+      qInput.focus();
       return;
     }
 
     if (q.length > 240) {
       setLoading(false);
       setStatus('Kueri maksimal 240 karakter.', true);
-      input.focus();
+      qInput.focus();
       return;
     }
 
@@ -740,298 +685,66 @@
     activeController = new AbortController();
     const mySeq = ++requestSeq;
 
-    setStatus('');
-    setLoading(true, info && info.live ? 'Menghitung BM25, vektor MiniLM & RRF…' : 'Memuat hasil arsip…');
+    setLoading(true);
 
     try {
       const res = await fetch('/find?q=' + encodeURIComponent(q), {
         signal: activeController.signal
       });
       const data = await res.json();
-
       if (mySeq !== requestSeq) return;
       setLoading(false);
 
-      if (!res.ok || (data && !Array.isArray(data) && data.error)) {
-        setStatus((data && data.error) || 'Permintaan tidak dapat diproses oleh server.', true);
+      if (data && !Array.isArray(data) && data.error) {
+        setStatus(data.error, true);
         return;
       }
 
       if (!Array.isArray(data) || !data.length) {
-        const hint = info && !info.live
-          ? 'Kueri belum tersedia di Mode Arsip (10 kueri uji). Pilih contoh kueri di atas atau jalankan Mode Langsung melalui MULAI.bat.'
-          : 'Tidak ditemukan artikel yang cocok untuk kueri tersebut.';
-        setStatus(hint, true);
+        setStatus(
+          info && !info.live
+            ? 'Mode arsip hanya memuat 10 kueri uji. Pilih Contoh pencarian atau jalankan mode langsung.'
+            : 'Tidak ditemukan artikel yang cocok.',
+          true
+        );
         return;
       }
 
       rows = data;
-      currentQuery = q;
-      hasSearched = true;
       selectedDocId = null;
-      mobileCompareFilter = 'ALL';
+      if (preferredMethod) activeMethod = preferredMethod;
+      else activeMethod = 'Semantic';
 
       const topic = $('#topic');
       topic.textContent = q;
-      $('#result-mode-chip').textContent = info && info.live ? 'Mode Langsung' : 'Mode Arsip';
-
-      const bmCount = rows.filter(r => r.method === 'BM25').length;
-      const semCount = rows.filter(r => r.method === 'Semantic').length;
-      $('#result-count-chip').textContent = `BM25 ${bmCount} · Semantic ${semCount} · Hybrid ${rows.filter(r => r.method === 'Hybrid').length}`;
+      setStatus('');
 
       const section = $('#hasil');
       section.hidden = false;
       renderResults();
-      setStatus(`Menampilkan hasil untuk “${q}”.`, false);
 
-      smoothScrollTo(section);
-      window.setTimeout(() => {
-        topic.focus({ preventScroll: true });
-      }, prefersReducedMotion() ? 0 : 280);
+      section.scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth', block: 'start' });
+      topic.focus({ preventScroll: true });
     } catch (err) {
       if (err && err.name === 'AbortError') return;
       if (mySeq !== requestSeq) return;
       setLoading(false);
-      setStatus('Pencarian gagal. Periksa apakah server lokal masih berjalan di http://127.0.0.1:8765.', true);
+      setStatus('Pencarian gagal. Periksa apakah server lokal masih berjalan.', true);
     }
   }
-
-  // ========================================================================
-  // ADEGAN 4: EVALUASI (HANYA DARI /info — MAKRO K=5)
-  // ========================================================================
-  function renderModeNotice() {
-    const box = $('#eval-mode-note');
-    if (!box || !info) return;
-    box.replaceChildren();
-
-    const textWrap = el('div');
-    if (info.live) {
-      textWrap.append(
-        el('strong', {}, 'Mode Langsung aktif. '),
-        document.createTextNode('Anda dapat memasukkan kueri bebas di kolom pencarian atas. Angka evaluasi pada bagian ini tetap berasal dari 10 kueri uji Colab (K=5) dan tidak dihitung untuk kueri bebas.')
-      );
-    } else {
-      textWrap.append(
-        el('strong', {}, 'Mode Arsip aktif (10 kueri uji Colab). '),
-        document.createTextNode('Tidak membutuhkan model atau internet untuk demonstrasi ini. Untuk mengaktifkan pencarian kueri bebas secara langsung, tutup server ini (Ctrl+C) lalu jalankan '),
-        el('code', {}, 'MULAI.bat'),
-        document.createTextNode(' atau '),
-        el('code', {}, '.venv\\Scripts\\python.exe server.py --live --open'),
-        document.createTextNode('.')
-      );
-    }
-    box.append(textWrap);
-  }
-
-  function renderChart() {
-    if (!info) return;
-
-    const metricWrap = $('#metric');
-    if (!metricWrap.children.length) {
-      METRICS.forEach(m => {
-        const b = el('button', {
-          type: 'button',
-          class: 'tab-btn' + (activeMetric === m.key ? ' active' : ''),
-          dataset: { metric: m.key },
-          'aria-pressed': String(activeMetric === m.key)
-        }, m.label);
-        b.addEventListener('click', () => {
-          activeMetric = m.key;
-          renderChart();
-        });
-        metricWrap.append(b);
-      });
-    } else {
-      $$('.tab-btn', metricWrap).forEach(b => {
-        const act = b.dataset.metric === activeMetric;
-        b.classList.toggle('active', act);
-        b.setAttribute('aria-pressed', String(act));
-      });
-    }
-
-    const bars = $('#bars');
-    bars.replaceChildren();
-
-    const ordered = METHODS
-      .map(m => info.summary.find(r => r.method === m))
-      .filter(Boolean);
-
-    const maxVal = Math.max(...ordered.map(r => Number(r[activeMetric]) || 0));
-
-    ordered.forEach((r, idx) => {
-      const val = Number(r[activeMetric]) || 0;
-      const row = el('div', { class: 'bar-row' });
-
-      const labelRow = el('div', { class: 'bar-label-row' });
-      labelRow.append(el('span', { class: 'bar-method' }, r.method));
-
-      const values = el('span', { class: 'bar-values' });
-      values.append(
-        el('span', { class: 'bar-pct' }, fmtPct(val)),
-        el('span', { class: 'bar-dec' }, `(${fmtDec(val, 2)})`)
-      );
-      labelRow.append(values);
-
-      const track = el('div', { class: 'bar-track' });
-      const fill = el('div', {
-        class: 'bar-fill-el' + (val === maxVal ? ' is-top' : ''),
-        style: `--target-scale:${Math.min(Math.max(val, 0), 1)};--bar-delay:${idx * 55}ms`
-      });
-      track.append(fill);
-
-      row.append(labelRow, track);
-      bars.append(row);
-    });
-
-    if (barsInView || prefersReducedMotion()) {
-      // Trigger transition smoothly on metric switch
-      bars.classList.remove('is-animated');
-      void bars.offsetWidth;
-      bars.classList.add('is-animated');
-    }
-
-    $('#explain').textContent = METRIC_EXPLAIN[activeMetric] || '';
-    renderBreakdown();
-  }
-
-  function renderSpotlight() {
-    if (!info) return;
-
-    $$('#spotlight-tabs .seg-btn').forEach(btn => {
-      const act = btn.dataset.qid === activeSpotlight;
-      btn.classList.toggle('active', act);
-      btn.setAttribute('aria-pressed', String(act));
-    });
-
-    const container = $('#spotlight-body');
-    container.replaceChildren();
-
-    const qMeta = info.queries.find(q => q.query_id === activeSpotlight);
-    const copy = SPOTLIGHT_COPY[activeSpotlight];
-    const perRows = info.per.filter(r => r.query_id === activeSpotlight);
-    if (!qMeta || !copy || !perRows.length) return;
-
-    const maxP5 = Math.max(...perRows.map(r => Number(r['P@5']) || 0));
-
-    const left = el('div', { class: 'spotlight-copy' });
-    left.append(
-      el('h4', {}, copy.heading),
-      el('p', {}, copy.summary)
-    );
-    const btn = el('button', { type: 'button', class: 'btn-primary' });
-    btn.append(el('span', {}, `Uji ${activeSpotlight} di pencarian`), createArrowSvg(15));
-    btn.addEventListener('click', () => go(qMeta.query));
-    left.append(btn);
-
-    const right = el('div', { class: 'spotlight-metrics' });
-    METHODS.forEach(m => {
-      const row = perRows.find(r => r.method === m);
-      if (!row) return;
-      const p5 = Number(row['P@5']);
-      const rec5 = Number(row['Recall@5']);
-      const rr5 = Number(row['RR@5']);
-
-      const card = el('div', { class: 'spot-card' + (p5 === maxP5 ? ' is-winner' : '') });
-      card.append(
-        el('div', { class: 'spot-card-head' }, m),
-        el('div', { class: 'spot-card-p5' }, fmtDec(p5, 2))
-      );
-      const sub = el('div', { class: 'spot-card-sub' });
-      sub.append(
-        el('span', {}, `P@5: ${fmtPct(p5)}`),
-        el('span', {}, `Recall@5: ${fmtPct(rec5)}`),
-        el('span', {}, `RR@5: ${fmtDec(rr5, 2)}`)
-      );
-      card.append(sub);
-      right.append(card);
-    });
-
-    container.append(left, right);
-  }
-
-  function renderBreakdown() {
-    if (!info) return;
-    const metricObj = METRICS.find(m => m.key === activeMetric) || METRICS[0];
-    const colKey = metricObj.perKey;
-
-    $('#breakdown-metric-tag').textContent = colKey === 'RR@5' ? 'RR@5 per kueri' : metricObj.label;
-    $('#breakdown-hint').textContent = colKey === 'RR@5'
-      ? 'Menampilkan Reciprocal Rank (RR@5) per kueri. Rata-rata RR@5 seluruh 10 kueri menghasilkan MRR@5 agregat di atas.'
-      : `Menampilkan ${metricObj.label} untuk setiap kueri uji (Q1–Q10). Klik tombol Uji untuk menjalankan kueri tersebut.`;
-
-    const tbody = $('#breakdown');
-    tbody.replaceChildren();
-
-    info.queries.forEach(q => {
-      const tr = el('tr');
-      const perMap = new Map(
-        info.per.filter(x => x.query_id === q.query_id).map(x => [x.method, Number(x[colKey])])
-      );
-      const best = Math.max(...METHODS.map(m => perMap.get(m) ?? -1));
-
-      tr.append(
-        el('td', { class: 'mono-meta' }, q.query_id),
-        el('td', {}, q.query)
-      );
-
-      METHODS.forEach(m => {
-        const v = perMap.get(m);
-        const label = colKey === 'RR@5' ? fmtDec(v, 2) : fmtPct(v);
-        tr.append(el('td', { class: 'num' + (v === best ? ' is-best' : '') }, label));
-      });
-
-      const actTd = el('td', { class: 'act' });
-      const tryBtn = el('button', { type: 'button', class: 'table-try-btn' }, 'Uji');
-      tryBtn.addEventListener('click', () => go(q.query));
-      actTd.append(tryBtn);
-      tr.append(actTd);
-
-      tbody.append(tr);
-    });
-  }
-
-  // ========================================================================
-  // INPUT, NAVIGATION, AND KEYBOARD INTERACTIONS
-  // ========================================================================
-  const qInput = $('#q');
-  const clearBtn = $('#clear-q');
-
-  function updateClearBtn() {
-    if (!clearBtn || !qInput) return;
-    clearBtn.hidden = !qInput.value.length;
-  }
-
-  qInput.addEventListener('input', updateClearBtn);
-
-  clearBtn.addEventListener('click', () => {
-    qInput.value = '';
-    updateClearBtn();
-    setStatus('');
-    qInput.focus();
-  });
 
   $('#search-form').addEventListener('submit', e => {
     e.preventDefault();
     go(qInput.value);
   });
 
-  // Smart "Hasil" navigation: focuses search input if no search performed yet
-  $('#nav-hasil').addEventListener('click', e => {
-    e.preventDefault();
-    if (!hasSearched) {
-      focusSearchInput(false);
-      setStatus('Masukkan topik atau pilih salah satu contoh kueri untuk melihat hasil.', false);
-    } else {
-      const section = $('#hasil');
-      smoothScrollTo(section);
-      window.setTimeout(() => $('#topic').focus({ preventScroll: true }), prefersReducedMotion() ? 0 : 250);
-    }
+  $('#back-search').addEventListener('click', () => {
+    $('#awal').scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth' });
+    qInput.focus({ preventScroll: true });
+    qInput.select();
   });
 
-  $('#edit-query-btn').addEventListener('click', () => focusSearchInput(true));
-  $('#search-again-btn').addEventListener('click', () => focusSearchInput(true));
-
-  // Method tab clicks & arrow-key navigation (focus stays on activated tab)
+  // Tab clicks & keyboard arrows (no DOM destruction -> focus preserved!)
   const tabBtns = $$('#tabs .tab-btn');
   tabBtns.forEach((btn, idx) => {
     btn.addEventListener('click', () => {
@@ -1042,24 +755,23 @@
     });
 
     btn.addEventListener('keydown', e => {
-      let nextIdx = null;
-      if (e.key === 'ArrowRight') nextIdx = (idx + 1) % tabBtns.length;
-      else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + tabBtns.length) % tabBtns.length;
-      else if (e.key === 'Home') nextIdx = 0;
-      else if (e.key === 'End') nextIdx = tabBtns.length - 1;
-      if (nextIdx !== null) {
+      let next = null;
+      if (e.key === 'ArrowRight') next = (idx + 1) % tabBtns.length;
+      else if (e.key === 'ArrowLeft') next = (idx - 1 + tabBtns.length) % tabBtns.length;
+      else if (e.key === 'Home') next = 0;
+      else if (e.key === 'End') next = tabBtns.length - 1;
+      if (next !== null) {
         e.preventDefault();
-        const nextBtn = tabBtns[nextIdx];
-        activeMethod = nextBtn.dataset.method;
+        activeMethod = tabBtns[next].dataset.method;
         if (activeMethod !== 'Bandingkan') selectedDocId = null;
         renderResults();
-        nextBtn.focus();
+        tabBtns[next].focus();
       }
     });
   });
 
-  // Top-5 / Top-10 toggle
-  $$('.results-toolbar .seg-btn').forEach(btn => {
+  // Top 5 / Top 10 toggle (uses cached rows, zero re-fetch)
+  $$('.limit-toggle .limit-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       const next = Number(btn.dataset.count);
       if (next === resultLimit) return;
@@ -1069,87 +781,102 @@
     });
   });
 
-  // Q2 / Q8 spotlight controls
-  $$('#spotlight-tabs .seg-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      activeSpotlight = btn.dataset.qid;
-      renderSpotlight();
-      btn.focus();
-    });
-  });
-
-  // Global keyboard shortcuts: '/' focuses search, 'Escape' clears comparison highlight
+  // Global keyboard shortcuts
   document.addEventListener('keydown', e => {
+    const anyDialog = dialogHow.open || dialogEval.open;
     const tag = document.activeElement?.tagName;
-    const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || document.activeElement?.isContentEditable;
+    const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || document.activeElement?.isContentEditable;
 
-    if (e.key === '/' && !isTyping && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (e.key === '/' && !anyDialog && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault();
-      focusSearchInput(true);
-    } else if (e.key === 'Escape' && selectedDocId) {
-      selectedDocId = null;
-      updateSelectionUI();
+      $('#awal').scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth' });
+      qInput.focus({ preventScroll: true });
+      if (qInput.value) qInput.select();
+    } else if (e.key === 'Escape' && !anyDialog) {
+      if (!suggestPop.hidden) {
+        setPopover(false, true);
+      } else if (selectedDocId) {
+        selectedDocId = null;
+        updateCompareHighlight();
+      }
     }
   });
 
   // ========================================================================
-  // BOOTSTRAP FROM /info
+  // DARK SHOWCASE: SATU TOPIK. TIGA PERINGKAT. (SAMPAH PLASTIK TOP-3)
   // ========================================================================
-  function populateSuggestions() {
-    const wrap = $('#suggest');
-    wrap.replaceChildren();
-    if (!info || !Array.isArray(info.queries)) return;
+  $('#try').addEventListener('click', () => go('sampah plastik', 'Bandingkan'));
 
-    // Popular examples highlighting Q1, Q2 (Semantic excels), Q5, Q8 (BM25 excels)
-    const featuredIds = ['Q2', 'Q8', 'Q1'];
-    featuredIds.forEach(qid => {
-      const q = info.queries.find(item => item.query_id === qid);
-      if (!q) return;
-      const b = el('button', { type: 'button', class: 'suggest-chip' }, q.query);
-      b.addEventListener('click', () => go(q.query));
-      wrap.append(b);
-    });
+  async function loadSampleShowcase() {
+    const sample = $('#sample');
+    try {
+      const res = await fetch('/find?q=' + encodeURIComponent('sampah plastik'));
+      const data = await res.json();
+      if (!Array.isArray(data) || !data.length) throw new Error('empty');
 
-    const select = el('select', {
-      class: 'suggest-select',
-      'aria-label': 'Pilih salah satu dari 10 kueri uji'
-    });
-    select.append(el('option', { value: '' }, 'Semua 10 kueri uji'));
-    info.queries.forEach(q => {
-      select.append(el('option', { value: q.query }, `${q.query_id} · ${q.query}`));
-    });
-    select.addEventListener('change', () => {
-      if (select.value) go(select.value);
-      select.selectedIndex = 0;
-    });
-    wrap.append(select);
+      sample.replaceChildren();
+      METHODS.forEach(m => {
+        const col = el('div', { class: 'sample-col lift-item' });
+        col.append(el('h3', { class: 'sample-col-head' }, m));
+
+        const top3 = data
+          .filter(r => r.method === m)
+          .sort((a, b) => Number(a.rank) - Number(b.rank))
+          .slice(0, 3);
+
+        top3.forEach(r => {
+          const rowBtn = el('button', { type: 'button', class: 'sample-row' });
+          rowBtn.append(
+            el('span', { class: 'sample-rank' }, '0' + Number(r.rank)),
+            el('span', {}, r.title)
+          );
+          rowBtn.addEventListener('click', () => go('sampah plastik', 'Bandingkan'));
+          col.append(rowBtn);
+        });
+
+        sample.append(col);
+      });
+
+      initLiftFallback();
+    } catch {
+      sample.replaceChildren(el('p', {}, 'Contoh perbandingan belum dapat dimuat dari server lokal.'));
+    }
   }
 
+  // ========================================================================
+  // INITIALIZE FROM /info
+  // ========================================================================
   async function init() {
-    initObservers();
-    requestScrollTick();
-
     try {
       const res = await fetch('/info');
       if (!res.ok) throw new Error('HTTP ' + res.status);
       info = await res.json();
 
-      const modePill = $('#mode');
-      const modeText = $('#mode-text');
-      modePill.classList.toggle('is-live', Boolean(info.live));
-      modeText.textContent = info.live ? 'Pencarian langsung' : 'Arsip 10 kueri';
+      const modeEl = $('#mode');
+      modeEl.textContent = info.live ? 'Langsung' : 'Arsip 10 kueri';
+      modeEl.classList.toggle('is-live', Boolean(info.live));
 
-      populateSuggestions();
-      renderModeNotice();
-      renderChart();
-      renderSpotlight();
-      loadStoryQ2();
+      // Populate 10-query popover
+      suggestPop.replaceChildren();
+      info.queries.forEach(item => {
+        const btn = el('button', {
+          type: 'button',
+          role: 'option',
+          class: 'suggest-item'
+        });
+        btn.append(
+          el('span', {}, item.query),
+          el('span', { class: 'suggest-qid' }, item.query_id)
+        );
+        btn.addEventListener('click', () => go(item.query));
+        suggestPop.append(btn);
+      });
+
+      renderEval();
+      loadSampleShowcase();
     } catch {
-      const modeText = $('#mode-text');
-      if (modeText) modeText.textContent = 'Server tidak aktif';
-      setStatus('Buka aplikasi melalui server lokal http://127.0.0.1:8765 (jalankan ARSIP.bat atau python server.py).', true);
-      const deck = $('#story-deck');
-      if (deck) deck.replaceChildren(el('p', { class: 'story-placeholder' }, 'Server lokal tidak merespons. Jalankan python server.py lalu muat ulang halaman.'));
+      $('#mode').textContent = 'Server tidak aktif';
+      setStatus('Buka melalui server lokal http://127.0.0.1:8765.', true);
     }
   }
 
