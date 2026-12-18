@@ -1,0 +1,521 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rimbun — Penelusuran Editorial Greeners.co</title>
+  <meta name="description" content="Demo lokal perbandingan BM25, Semantic Search, dan Hybrid RRF pada 350 artikel lingkungan Greeners.co — Kelompok 21 TKI C Informatika UMM.">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip-link" href="#q">Langsung ke kolom pencarian</a>
+
+  <!-- ADEGAN 1: HERO -->
+  <header id="awal" class="hero">
+    <div class="hero-backdrop" aria-hidden="true">
+      <img class="hero-photo" id="hero-photo" src="forest.jpg" alt="" decoding="async" fetchpriority="high">
+      <div class="hero-scrim"></div>
+    </div>
+
+    <div class="container hero-shell">
+      <nav class="site-nav" aria-label="Navigasi utama">
+        <a href="#awal" class="brand" aria-label="Rimbun — Kembali ke atas">
+          <svg class="brand-mark" width="32" height="30" viewBox="0 0 34 31" fill="none" aria-hidden="true">
+            <path d="M16 30Q-2 26 1 4Q17 8 16 30M18 30Q16 5 33 0Q36 22 18 30" fill="#d6ff91"/>
+          </svg>
+          <span class="brand-name">Rimbun</span>
+        </a>
+
+        <div class="nav-links">
+          <a href="#hasil" id="nav-hasil" class="nav-link">Hasil</a>
+          <a href="#data" class="nav-link">Evaluasi</a>
+          <a href="#about" class="nav-link">Metode</a>
+        </div>
+
+        <span id="mode" class="mode-pill" aria-live="polite">
+          <span class="mode-dot" aria-hidden="true"></span>
+          <span id="mode-text">Memuat mode…</span>
+        </span>
+      </nav>
+
+      <div class="hero-main">
+        <p class="eyebrow hero-stagger" style="--stagger:0ms">01 / 04 <span class="sep" aria-hidden="true">/</span> KOLEKSI GREENERS.CO</p>
+
+        <h1 class="hero-title">
+          <span class="line-mask"><span class="line" style="--stagger:50ms">Telusuri cerita</span></span>
+          <span class="line-mask"><span class="line" style="--stagger:110ms"><i>tentang bumi.</i></span></span>
+        </h1>
+
+        <p class="hero-lead hero-stagger" style="--stagger:155ms">
+          350 artikel lingkungan dan iklim Greeners.co dalam satu perbandingan pencarian — BM25, Semantic Search, dan Hybrid RRF.
+        </p>
+
+        <form id="search-form" class="search-bar hero-stagger" style="--stagger:200ms" role="search" novalidate>
+          <svg class="search-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"/>
+            <path d="m20 20-3.8-3.8"/>
+          </svg>
+
+          <input
+            id="q"
+            name="q"
+            type="text"
+            maxlength="240"
+            autocomplete="off"
+            spellcheck="false"
+            aria-label="Masukkan kueri topik lingkungan"
+            placeholder="Cari topik lingkungan, mis. pengelolaan limbah makanan…"
+          >
+
+          <button type="button" id="clear-q" class="clear-btn" aria-label="Hapus kueri" hidden>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+              <path d="M18 6 6 18M6 6l12 12"/>
+            </svg>
+          </button>
+
+          <kbd class="kbd-hint" aria-hidden="true" title="Tekan / untuk fokus kolom cari">/</kbd>
+
+          <button type="submit" id="submit-btn" class="search-cta">
+            <span>Cari</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M7 17 17 7M9 7h8v8"/>
+            </svg>
+          </button>
+        </form>
+
+        <div id="suggest" class="suggest-row hero-stagger" style="--stagger:245ms" aria-label="Contoh kueri populer dan semua kueri uji"></div>
+
+        <div class="status-wrap" role="status" aria-live="polite">
+          <span id="loading-indicator" class="loading-indicator" hidden>
+            <span class="loading-track" aria-hidden="true"><span class="loading-sweep"></span></span>
+            <span id="loading-text">Mencari di 350 artikel…</span>
+          </span>
+          <span id="msg" class="status-msg"></span>
+        </div>
+      </div>
+
+      <div class="hero-foot hero-stagger" style="--stagger:250ms">
+        <a href="#cerita" class="scroll-cue">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 5v14M6 13l6 6 6-6"/>
+          </svg>
+          <span>Gulir untuk melihat contoh &amp; evaluasi</span>
+        </a>
+        <span class="mono-meta hero-credit">INFORMATIKA UMM <span aria-hidden="true">/</span> KELOMPOK 21</span>
+      </div>
+    </div>
+  </header>
+
+  <main id="konten">
+    <!-- ADEGAN 2: DEMONSTRASI CONTOH Q2 -->
+    <section id="cerita" class="section-ivory story-section" aria-labelledby="story-heading">
+      <div class="container">
+        <div class="story-header reveal">
+          <div class="story-intro">
+            <p class="eyebrow">02 / 04 <span class="sep" aria-hidden="true">/</span> CONTOH Q2</p>
+            <h2 id="story-heading" class="section-title">Satu kueri, <i>tiga cara membaca.</i></h2>
+            <p class="section-lead">
+              Pada kueri uji <strong>“pengelolaan limbah makanan”</strong>, pencocokan kata kunci dan pemetaan makna menghasilkan peringkat berbeda. Tiga lembar artikel nyata di bawah membuka menjadi tiga kolom metode.
+            </p>
+          </div>
+
+          <div class="story-actions">
+            <span class="pill-outline mono-meta">Contoh Q2 · Top-3 Nyata</span>
+            <button type="button" id="try-q2" class="btn-primary">
+              <span>Coba kueri ini</span>
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12h14M13 6l6 6-6 6"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div id="story-stage" class="story-stage" data-unfold="0" aria-label="Demonstrasi Top-3 Q2 untuk BM25, Semantic Search, dan Hybrid RRF">
+          <div class="story-deck" id="story-deck">
+            <p class="story-placeholder">Memuat contoh nyata Q2 dari server lokal…</p>
+          </div>
+        </div>
+
+        <p class="story-footnote reveal">
+          Demonstrasi ini menampilkan Top-3 nyata Q2 langsung dari API lokal dan tidak menggantikan hasil pencarian Anda.
+        </p>
+      </div>
+    </section>
+
+    <!-- ADEGAN 3: HASIL PENELUSURAN & PERBANDINGAN -->
+    <section id="hasil" class="section-paper results-section" aria-labelledby="topic" hidden>
+      <div class="container">
+        <div class="results-header">
+          <div class="results-meta-row">
+            <p class="eyebrow">HASIL PENELUSURAN</p>
+            <span id="result-mode-chip" class="mono-meta chip-subtle"></span>
+            <span id="result-count-chip" class="mono-meta chip-subtle"></span>
+          </div>
+          <h2 id="topic" class="results-title" tabindex="-1"></h2>
+        </div>
+
+        <div class="results-toolbar" id="results-toolbar">
+          <div id="tabs" class="method-tabs" role="tablist" aria-label="Metode pencarian">
+            <button type="button" role="tab" class="tab-btn" data-method="BM25" aria-selected="false">BM25</button>
+            <button type="button" role="tab" class="tab-btn active" data-method="Semantic" aria-selected="true">Semantic</button>
+            <button type="button" role="tab" class="tab-btn" data-method="Hybrid" aria-selected="false">Hybrid</button>
+            <button type="button" role="tab" class="tab-btn" data-method="Bandingkan" aria-selected="false">Bandingkan</button>
+          </div>
+
+          <div class="toolbar-controls">
+            <div class="segmented" role="group" aria-label="Jumlah hasil yang ditampilkan">
+              <button type="button" class="seg-btn active" data-count="5" aria-pressed="true">Top 5</button>
+              <button type="button" class="seg-btn" data-count="10" aria-pressed="false">Top 10</button>
+            </div>
+            <button type="button" id="edit-query-btn" class="btn-ghost">Ubah kueri</button>
+          </div>
+        </div>
+
+        <div class="results-subbar">
+          <p id="desc" class="results-desc"></p>
+          <span class="mono-meta eval-scope-note">Tampilan Top-5/10 tidak mengubah metrik evaluasi K=5</span>
+        </div>
+
+        <div id="compare-banner" class="compare-banner" role="status" aria-live="polite" hidden></div>
+        <div id="mobile-compare-nav" class="mobile-compare-nav" role="group" aria-label="Filter metode perbandingan" hidden></div>
+
+        <div id="list" class="results-list"></div>
+
+        <div class="results-footer">
+          <button type="button" id="search-again-btn" class="btn-ghost">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 19V5M6 11l6-6 6 6"/>
+            </svg>
+            <span>Cari topik lain</span>
+          </button>
+          <a href="#data" class="text-link">Lihat evaluasi K=5</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ADEGAN 4: EVALUASI EKSPERIMEN -->
+    <section id="data" class="section-ivory eval-section" aria-labelledby="eval-heading">
+      <div class="container">
+        <div class="eval-head reveal">
+          <p class="eyebrow">03 / 04 <span class="sep" aria-hidden="true">/</span> EKSPERIMEN · MAKRO K=5</p>
+          <h2 id="eval-heading" class="section-title">Satu koleksi, <i>tiga metode.</i></h2>
+          <p class="section-lead">
+            Rata-rata makro K=5 dari 10 kueri uji Colab pada 350 artikel Greeners.co. Metrik di bawah tidak dihitung ulang untuk kueri bebas dan tetap mengacu pada batas K=5.
+          </p>
+        </div>
+
+        <div id="eval-mode-note" class="mode-notice reveal" aria-live="polite"></div>
+
+        <div class="eval-board reveal">
+          <div class="eval-controls">
+            <div id="metric" class="metric-tabs" role="group" aria-label="Pilih metrik evaluasi"></div>
+            <span class="mono-meta">Skala 0,00 – 1,00 · Makro 10 kueri</span>
+          </div>
+
+          <div id="bars" class="bars-grid" aria-label="Grafik batang horizontal perbandingan metode"></div>
+
+          <div class="eval-definition">
+            <p id="explain" class="explain-text"></p>
+          </div>
+        </div>
+
+        <!-- KONTROL TINJAUAN Q2 DAN Q8 -->
+        <div class="spotlight-block reveal" aria-labelledby="spotlight-title">
+          <div class="spotlight-head">
+            <div>
+              <p class="eyebrow">TINJAUAN KONTRAS KUERI</p>
+              <h3 id="spotlight-title" class="sub-heading">Mengapa <i>Q2</i> dan <i>Q8</i> berbeda?</h3>
+            </div>
+            <div class="segmented" id="spotlight-tabs" role="group" aria-label="Pilih studi kasus kueri Q2 atau Q8">
+              <button type="button" class="seg-btn active" data-qid="Q2" aria-pressed="true">Q2 · Limbah Makanan</button>
+              <button type="button" class="seg-btn" data-qid="Q8" aria-pressed="false">Q8 · Iklim &amp; Banjir</button>
+            </div>
+          </div>
+
+          <div id="spotlight-body" class="spotlight-body"></div>
+        </div>
+
+        <!-- RINCIAN PER KUERI -->
+        <details id="breakdown-box" class="breakdown-details reveal">
+          <summary class="breakdown-summary">
+            <span>Rincian nilai per kueri (Q1–Q10)</span>
+            <span id="breakdown-metric-tag" class="mono-meta">P@5</span>
+          </summary>
+          <div class="breakdown-inner">
+            <p class="breakdown-hint" id="breakdown-hint"></p>
+            <div class="table-scroll">
+              <table class="eval-table" aria-label="Rincian metrik per kueri Q1 sampai Q10">
+                <thead>
+                  <tr>
+                    <th scope="col">ID</th>
+                    <th scope="col">Kueri Uji</th>
+                    <th scope="col" class="num">BM25</th>
+                    <th scope="col" class="num">Semantic</th>
+                    <th scope="col" class="num">Hybrid</th>
+                    <th scope="col" class="act">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="breakdown"></tbody>
+              </table>
+            </div>
+          </div>
+        </details>
+
+        <!-- BATASAN METODOLOGI -->
+        <div class="caveats-grid reveal">
+          <article class="caveat-card">
+            <p class="eyebrow">KETERBATASAN LABEL ATURAN</p>
+            <h3>Bias aturan kata &amp; batas 1.600 karakter</h3>
+            <p>
+              Label relevansi berasal dari aturan otomatis Tugas 2 berbasis kecocokan kata pada judul dan 1.600 karakter awal artikel — <strong>bukan hasil validasi manusia</strong>. Aturan leksikal semacam ini cenderung menguntungkan BM25 dan dapat melewatkan artikel relevan yang memakai sinonim atau parafrasa.
+            </p>
+          </article>
+
+          <article class="caveat-card">
+            <p class="eyebrow">INTERPRETASI MRR@5</p>
+            <h3>Arti nilai MRR@5 = 1,00 (bukan akurasi)</h3>
+            <p>
+              MRR mengukur rata-rata kebalikan posisi hasil relevan pertama di 10 kueri, berbeda dengan RR per kueri dan <strong>bukan akurasi</strong>. Nilai MRR@5 sebesar 1,00 pada Hybrid berarti artikel peringkat #1 selalu berlabel relevan untuk seluruh 10 kueri uji, walau peringkat #2–#5 tidak semuanya berlabel relevan.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ADEGAN 5: CARA KERJA / METODE -->
+    <section id="about" class="section-forest method-section" aria-labelledby="method-heading">
+      <div class="container">
+        <div class="method-grid">
+          <div class="method-sticky">
+            <p class="eyebrow">04 / 04 <span class="sep" aria-hidden="true">/</span> CARA KERJA</p>
+            <h2 id="method-heading" class="section-title">Dari kata ke <i>konteks.</i></h2>
+
+            <div class="chapter-nav" role="tablist" aria-label="Pilih bab penjelasan metode">
+              <button type="button" role="tab" class="chapter-pill active" data-step="0" aria-selected="true">01 · BM25</button>
+              <button type="button" role="tab" class="chapter-pill" data-step="1" aria-selected="false">02 · Semantic</button>
+              <button type="button" role="tab" class="chapter-pill" data-step="2" aria-selected="false">03 · Hybrid RRF</button>
+            </div>
+
+            <figure class="diagram-frame" aria-label="Ilustrasi konseptual metode pencarian aktif">
+              <div class="diagram-stage" id="diagram-stage" data-active="0">
+                <!-- SVG 0: BM25 TOKEN & STEMMING -->
+                <svg class="diagram-svg" data-diagram="0" viewBox="0 0 460 270" role="img" aria-label="Ilustrasi konseptual BM25: tokenisasi Sastrawi dan bobot TF-IDF">
+                  <rect x="1" y="1" width="458" height="268" rx="14" fill="#0b2219" stroke="#d6ff91" stroke-opacity="0.22"/>
+                  <text x="24" y="34" fill="#d6ff91" font-family="monospace" font-size="11" letter-spacing="1.4">01 / TOKEN &amp; BOBOT LEKSIKAL</text>
+
+                  <g class="svg-node n1">
+                    <rect x="24" y="54" width="128" height="34" rx="17" fill="#173d2d" stroke="#d6ff91" stroke-opacity="0.5"/>
+                    <text x="88" y="75" text-anchor="middle" fill="#f6f6ed" font-family="monospace" font-size="12">limbah</text>
+                  </g>
+                  <g class="svg-node n2">
+                    <rect x="164" y="54" width="128" height="34" rx="17" fill="#173d2d" stroke="#d6ff91" stroke-opacity="0.5"/>
+                    <text x="228" y="75" text-anchor="middle" fill="#f6f6ed" font-family="monospace" font-size="12">makan</text>
+                  </g>
+                  <g class="svg-node n3">
+                    <rect x="304" y="54" width="132" height="34" rx="17" fill="#173d2d" stroke="#d6ff91" stroke-opacity="0.5"/>
+                    <text x="370" y="75" text-anchor="middle" fill="#f6f6ed" font-family="monospace" font-size="12">kelola</text>
+                  </g>
+
+                  <path class="svg-flow" d="M88 88 L88 122 M228 88 L228 122 M370 88 L370 122" stroke="#d6ff91" stroke-opacity="0.45" stroke-width="1.5" stroke-dasharray="4 4"/>
+
+                  <g class="svg-bar b1">
+                    <text x="24" y="148" fill="#c7d8ce" font-family="monospace" font-size="11">DOK A</text>
+                    <rect x="86" y="136" width="290" height="14" rx="7" fill="#173d2d"/>
+                    <rect class="bar-fill" x="86" y="136" width="248" height="14" rx="7" fill="#d6ff91"/>
+                    <text x="392" y="147" fill="#d6ff91" font-family="monospace" font-size="11">TF↑</text>
+                  </g>
+                  <g class="svg-bar b2">
+                    <text x="24" y="182" fill="#c7d8ce" font-family="monospace" font-size="11">DOK B</text>
+                    <rect x="86" y="170" width="290" height="14" rx="7" fill="#173d2d"/>
+                    <rect class="bar-fill" x="86" y="170" width="166" height="14" rx="7" fill="#8ad182"/>
+                    <text x="392" y="181" fill="#c7d8ce" font-family="monospace" font-size="11">IDF</text>
+                  </g>
+                  <g class="svg-bar b3">
+                    <text x="24" y="216" fill="#c7d8ce" font-family="monospace" font-size="11">DOK C</text>
+                    <rect x="86" y="204" width="290" height="14" rx="7" fill="#173d2d"/>
+                    <rect class="bar-fill" x="86" y="204" width="92" height="14" rx="7" fill="#4f8b67"/>
+                    <text x="392" y="215" fill="#9eb5a8" font-family="monospace" font-size="11">dl/avg</text>
+                  </g>
+
+                  <text x="24" y="250" fill="#9eb5a8" font-family="monospace" font-size="11">Sastrawi · Robertson IDF · k₁ = 1,2 · b = 0,75</text>
+                </svg>
+
+                <!-- SVG 1: SEMANTIC VECTOR SPACE -->
+                <svg class="diagram-svg" data-diagram="1" viewBox="0 0 460 270" role="img" aria-label="Ilustrasi konseptual Semantic Search: ruang vektor 384 dimensi dan kemiripan kosinus">
+                  <rect x="1" y="1" width="458" height="268" rx="14" fill="#0b2219" stroke="#d6ff91" stroke-opacity="0.22"/>
+                  <text x="24" y="34" fill="#d6ff91" font-family="monospace" font-size="11" letter-spacing="1.4">02 / RUANG VEKTOR 384-D</text>
+
+                  <circle cx="105" cy="215" r="78" fill="none" stroke="#d6ff91" stroke-opacity="0.14" stroke-dasharray="3 5"/>
+                  <circle cx="105" cy="215" r="145" fill="none" stroke="#d6ff91" stroke-opacity="0.14" stroke-dasharray="3 5"/>
+                  <line x1="65" y1="215" x2="410" y2="215" stroke="#ffffff" stroke-opacity="0.14"/>
+                  <line x1="105" y1="54" x2="105" y2="236" stroke="#ffffff" stroke-opacity="0.14"/>
+
+                  <!-- Query Vector -->
+                  <line class="vec-ray" x1="105" y1="215" x2="296" y2="88" stroke="#d6ff91" stroke-width="2.5" stroke-linecap="round"/>
+                  <circle class="vec-dot" cx="296" cy="88" r="6" fill="#d6ff91"/>
+                  <text x="308" y="84" fill="#d6ff91" font-family="monospace" font-size="11">Kueri (q)</text>
+
+                  <!-- Close Semantic Match -->
+                  <line class="vec-ray" x1="105" y1="215" x2="328" y2="116" stroke="#8ad182" stroke-width="2" stroke-linecap="round"/>
+                  <circle class="vec-dot" cx="328" cy="116" r="5.5" fill="#8ad182"/>
+                  <text x="340" y="120" fill="#f6f6ed" font-family="monospace" font-size="11">cos θ tinggi</text>
+
+                  <!-- Moderate Match -->
+                  <line class="vec-ray" x1="105" y1="215" x2="255" y2="70" stroke="#8ad182" stroke-opacity="0.7" stroke-width="1.6" stroke-linecap="round"/>
+                  <circle class="vec-dot" cx="255" cy="70" r="4.5" fill="#8ad182"/>
+
+                  <!-- Distant Vector -->
+                  <line x1="105" y1="215" x2="360" y2="196" stroke="#628572" stroke-width="1.4" stroke-dasharray="4 4"/>
+                  <circle cx="360" cy="196" r="4.5" fill="#628572"/>
+                  <text x="370" y="200" fill="#9eb5a8" font-family="monospace" font-size="10">topik jauh</text>
+
+                  <!-- Angle Arc -->
+                  <path d="M174 169 A82 82 0 0 1 182 183" fill="none" stroke="#d6ff91" stroke-width="1.8"/>
+                  <text x="188" y="176" fill="#d6ff91" font-family="monospace" font-size="11">θ</text>
+
+                  <text x="24" y="250" fill="#9eb5a8" font-family="monospace" font-size="11">MiniLM-L12-v2 · 350 × 384 normalisasi L2</text>
+                </svg>
+
+                <!-- SVG 2: HYBRID RRF FUSION -->
+                <svg class="diagram-svg" data-diagram="2" viewBox="0 0 460 270" role="img" aria-label="Ilustrasi konseptual Hybrid RRF: penggabungan peringkat BM25 dan Semantic">
+                  <rect x="1" y="1" width="458" height="268" rx="14" fill="#0b2219" stroke="#d6ff91" stroke-opacity="0.22"/>
+                  <text x="24" y="34" fill="#d6ff91" font-family="monospace" font-size="11" letter-spacing="1.4">03 / PENGGABUNGAN URUTAN RRF</text>
+
+                  <!-- Left Lists -->
+                  <text x="24" y="64" fill="#c7d8ce" font-family="monospace" font-size="11">BM25</text>
+                  <rect x="24" y="72" width="104" height="28" rx="6" fill="#173d2d" stroke="#d6ff91" stroke-opacity="0.55"/>
+                  <text x="34" y="90" fill="#f6f6ed" font-family="monospace" font-size="11">#1 D259</text>
+                  <rect x="24" y="106" width="104" height="24" rx="6" fill="#143326"/>
+                  <text x="34" y="122" fill="#9eb5a8" font-family="monospace" font-size="11">#2 D211</text>
+
+                  <text x="24" y="156" fill="#c7d8ce" font-family="monospace" font-size="11">SEMANTIC</text>
+                  <rect x="24" y="164" width="104" height="24" rx="6" fill="#143326"/>
+                  <text x="34" y="180" fill="#9eb5a8" font-family="monospace" font-size="11">#1 D24</text>
+                  <rect x="24" y="194" width="104" height="28" rx="6" fill="#173d2d" stroke="#d6ff91" stroke-opacity="0.55"/>
+                  <text x="34" y="212" fill="#f6f6ed" font-family="monospace" font-size="11">#2 D259</text>
+
+                  <!-- Curves to Fusion -->
+                  <path class="svg-flow" d="M128 86 C175 86, 175 138, 214 138" fill="none" stroke="#d6ff91" stroke-width="2"/>
+                  <path class="svg-flow" d="M128 208 C175 208, 175 152, 214 152" fill="none" stroke="#d6ff91" stroke-width="2"/>
+                  <path d="M128 118 C170 118, 175 145, 214 145" fill="none" stroke="#628572" stroke-width="1.2" stroke-dasharray="3 4"/>
+                  <path d="M128 176 C170 176, 175 145, 214 145" fill="none" stroke="#628572" stroke-width="1.2" stroke-dasharray="3 4"/>
+
+                  <!-- Fusion Node -->
+                  <rect x="214" y="114" width="84" height="62" rx="12" fill="#194231" stroke="#d6ff91"/>
+                  <text x="256" y="140" text-anchor="middle" fill="#d6ff91" font-family="monospace" font-size="11">Σ 1/(60+r)</text>
+                  <text x="256" y="160" text-anchor="middle" fill="#c7d8ce" font-family="monospace" font-size="10">k = 60</text>
+
+                  <!-- Arrow to Result -->
+                  <path class="svg-flow" d="M298 145 L332 145" stroke="#d6ff91" stroke-width="2"/>
+
+                  <!-- Fused Output -->
+                  <text x="338" y="98" fill="#d6ff91" font-family="monospace" font-size="11">HYBRID</text>
+                  <rect x="338" y="108" width="98" height="32" rx="8" fill="#d6ff91"/>
+                  <text x="350" y="128" fill="#102e22" font-family="monospace" font-size="11" font-weight="700">#1 D259</text>
+                  <rect x="338" y="148" width="98" height="24" rx="6" fill="#173d2d"/>
+                  <text x="350" y="164" fill="#c7d8ce" font-family="monospace" font-size="11">#2 …</text>
+                  <rect x="338" y="178" width="98" height="24" rx="6" fill="#143326"/>
+                  <text x="350" y="194" fill="#9eb5a8" font-family="monospace" font-size="11">#3 …</text>
+
+                  <text x="24" y="250" fill="#9eb5a8" font-family="monospace" font-size="11">Posisi mulai dari 1 · Tie-break ID numerik</text>
+                </svg>
+              </div>
+              <figcaption class="diagram-caption">
+                Representasi konseptual — ilustrasi skematis cara kerja metode, bukan hasil skor aktual.
+              </figcaption>
+            </figure>
+          </div>
+
+          <div class="method-chapters">
+            <article class="method-chapter active" data-step="0" id="chapter-0">
+              <div class="chapter-index mono-meta">01 / LEKSIKAL</div>
+              <h3>BM25</h3>
+              <p>
+                Mengukur kecocokan istilah secara eksplisit dengan memperhitungkan frekuensi kemunculan kata dalam artikel, kelangkaan kata di seluruh korpus (IDF Robertson positif), serta normalisasi panjang dokumen.
+              </p>
+              <p>
+                Teks kueri diproses dengan <strong>Sastrawi</strong> (stopword removal + stemming) agar kata berimbuhan tetap bertemu akar kata yang sama di indeks terbalik.
+              </p>
+              <div class="param-list">
+                <span class="param-chip">Sastrawi</span>
+                <span class="param-chip">k₁ = 1,2</span>
+                <span class="param-chip">b = 0,75</span>
+                <span class="param-chip">Skor &gt; 0</span>
+              </div>
+            </article>
+
+            <article class="method-chapter" data-step="1" id="chapter-1">
+              <div class="chapter-index mono-meta">02 / VEKTOR MAKNA</div>
+              <h3>Semantic Search</h3>
+              <p>
+                Kueri kalimat asli (tanpa stemming) dikodekan oleh <strong>paraphrase-multilingual-MiniLM-L12-v2</strong> menjadi vektor 384 dimensi ternormalisasi L2, lalu dihitung dot-product (cosine similarity) terhadap matriks prahitung <code>350 × 384</code>.
+              </p>
+              <p>
+                Pendekatan ini tetap menemukan artikel yang relevan secara konteks maupun sinonim meskipun tidak berbagi kata kunci identik dengan kueri.
+              </p>
+              <div class="param-list">
+                <span class="param-chip">MiniLM-L12-v2</span>
+                <span class="param-chip">350 × 384</span>
+                <span class="param-chip">Cosine Similarity</span>
+                <span class="param-chip">Kalimat asli</span>
+              </div>
+            </article>
+
+            <article class="method-chapter" data-step="2" id="chapter-2">
+              <div class="chapter-index mono-meta">03 / FUSI PERINGKAT</div>
+              <h3>Hybrid Search (RRF)</h3>
+              <p>
+                Reciprocal Rank Fusion menggabungkan daftar peringkat BM25 dan Semantic menggunakan rumus <code>1 / (60 + peringkat)</code> dengan posisi dimulai dari 1, tanpa menjumlahkan skor mentah yang berbeda skala.
+              </p>
+              <p>
+                Artikel yang konsisten unggul di kedua metode memperoleh dorongan peringkat paling kuat. Jika skor gabungan seri, urutan ditentukan oleh ID dokumen numerik secara deterministik.
+              </p>
+              <div class="param-list">
+                <span class="param-chip">RRF k = 60</span>
+                <span class="param-chip">Posisi ≥ 1</span>
+                <span class="param-chip">Tie-break ID</span>
+                <span class="param-chip">Tanpa gabung skor mentah</span>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <footer class="site-footer">
+          <div class="footer-col">
+            <div class="footer-brand">
+              <svg width="24" height="22" viewBox="0 0 34 31" fill="none" aria-hidden="true">
+                <path d="M16 30Q-2 26 1 4Q17 8 16 30M18 30Q16 5 33 0Q36 22 18 30" fill="#d6ff91"/>
+              </svg>
+              <strong>Rimbun</strong>
+            </div>
+            <p class="footer-desc">
+              Demo lokal Temu Kembali Informasi pada 350 artikel lingkungan dari
+              <a href="https://www.greeners.co/" target="_blank" rel="noopener noreferrer" class="footer-link">Greeners.co</a>
+              untuk keperluan demonstrasi akademik.
+            </p>
+          </div>
+
+          <div class="footer-col">
+            <p class="eyebrow">TIM PENGEMBANG</p>
+            <p class="footer-names">Ahmad Hamdan Hamidiy &amp; Asfa Ahmad</p>
+            <p class="footer-meta">Kelompok 21 · Kelas C · Temu Kembali Informasi</p>
+            <p class="footer-meta">Informatika · Universitas Muhammadiyah Malang (UMM)</p>
+          </div>
+
+          <div class="footer-col footer-col-end">
+            <a href="#awal" class="back-top">
+              <span>Kembali ke atas</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 19V5M6 11l6-6 6 6"/>
+              </svg>
+            </a>
+          </div>
+        </footer>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
