@@ -1,0 +1,11 @@
+﻿query_id,query,jenis,query_tokens
+Q1,sampah plastik,pendek/spesifik,sampah plastik
+Q2,pengelolaan limbah makanan,dua hingga empat kata,kelola limbah makan
+Q3,energi surya terbarukan,pendek/spesifik,energi surya baru
+Q4,emisi karbon kendaraan,dua hingga empat kata,emisi karbon kendara
+Q5,konservasi hutan mangrove,pendek/spesifik,konservasi hutan mangrove
+Q6,perlindungan gajah sumatra,dua hingga empat kata,lindung gajah sumatra
+Q7,pencemaran sungai limbah,pendek/spesifik,cemar sungai limbah
+Q8,perubahan iklim banjir,dua hingga empat kata,ubah iklim banjir
+Q9,inovasi kemasan ramah lingkungan,pendek/spesifik,inovasi kemas ramah lingkung
+Q10,keanekaragaman hayati spesies baru,dua hingga empat kata,aneka ragam hayati spesies baru

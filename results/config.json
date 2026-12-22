@@ -1,0 +1,22 @@
+{
+  "model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+  "revision": "e8f8c211226b894fcb81acc59f3b34ba3efd5f42",
+  "hash_input": "8fa46ffc9bee5e668c59571889f75800f0b0dab28b06f16b7ae04ecdbaf7fa86",
+  "device": "cuda:0",
+  "python": "3.13.18",
+  "versions": {
+    "sentence-transformers": "5.2.0",
+    "transformers": "4.57.3",
+    "Sastrawi": "1.0.1",
+    "numpy": "2.4.6",
+    "pandas": "2.2.3",
+    "torch": "2.14.1+cu130"
+  },
+  "k": 5,
+  "rrf": 60,
+  "k1": 1.2,
+  "b": 0.75,
+  "labels": "Aturan Tugas 2",
+  "max_tokens": 128,
+  "overlap": 16
+}
