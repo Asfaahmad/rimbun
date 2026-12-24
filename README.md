@@ -76,10 +76,7 @@ Koneksi internet diperlukan untuk memasang dependensi dan mengunduh [model MiniL
 
 ## Deploy
 
-| Tempat | Pengaturan | Yang bisa dipakai |
-| --- | --- | --- |
-| Streamlit Community Cloud | Main file path `deploy/streamlit_app.py`, Python 3.12 | Sepuluh kueri uji dan kueri bebas |
-| Hosting statis seperti Vercel | Folder `web/`, sudah diatur di `vercel.json` | Sepuluh kueri uji |
+Rimbun dipasang di Streamlit Community Cloud dari fork [Asfaahmad/rimbun](https://github.com/Asfaahmad/rimbun), branch `tampilan-hutan`, dengan main file path `deploy/streamlit_app.py` dan Python 3.12. Setiap push ke branch itu langsung memperbarui aplikasinya.
 
 Aplikasi Streamlit gratis tidur kalau lama tidak dibuka. Buka beberapa menit sebelum presentasi, lalu coba satu kueri bebas supaya modelnya sudah siap.
 

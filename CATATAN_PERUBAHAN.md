@@ -17,7 +17,7 @@ Siapa mengerjakan apa di repo Rimbun, yang terbaru di atas. Setiap perubahan dic
 | 5 | 24 Des 2026 | Memasang desain ke repo | Satu topik per commit, daftarnya di bawah |
 | 6 | 24 Des 2026 | Memeriksa hasil akhirnya | Sepuluh pengujian lulus, 300 posisi hasil di layar sama dengan `results/top10.csv`, dan tidak ada yang keluar layar pada lebar 320 sampai 1440 px |
 | 7 | 24 Des 2026 | Memasang versi Streamlit | Kueri bebas bisa dipakai online dengan model MiniLM yang asli. Sepuluh kueri uji dijalankan ulang di sana, 300 dari 300 posisi sama dengan `results/top10.csv` |
-| 8 | 24 Des 2026 | Merapikan repo | README disusun ulang, dan Vercel hanya memasang folder `web/` |
+| 8 | 24 Des 2026 | Merapikan repo | README disusun ulang, dan Vercel di repo ini diatur supaya hanya memasang folder `web/` |
 
 ### Yang berubah
 
@@ -49,8 +49,9 @@ Siapa mengerjakan apa di repo Rimbun, yang terbaru di atas. Setiap perubahan dic
 | 12 | `a6efaad` | Atur Vercel supaya hanya memasang folder web | `vercel.json` |
 | 13 | `f906ffc` | Sisakan ruang untuk tombol Streamlit di HP | `web/streamlit.js`, `web/style.css` |
 | 14 | `aa316b8` | Rapikan README dan tambah tautan demo | `README.md`, `.gitattributes` |
+| 15 | `139213d` | Catat pekerjaan deploy | `CATATAN_PERUBAHAN.md` |
 
-Tabel ini diperbarui lewat commit terakhir, yaitu "Catat pekerjaan deploy".
+Commit penutup setelah tabel ini hanya merapikan petunjuk deploy di README dan melengkapi tabelnya.
 
 ### Yang tidak diubah
 
