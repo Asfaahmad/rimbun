@@ -4,7 +4,7 @@ Siapa mengerjakan apa di repo Rimbun, yang terbaru di atas. Setiap perubahan dic
 
 ## Rombak tampilan web (Asfa Ahmad)
 
-24 Desember 2026, di branch `tampilan-hutan`. Semua bagian sudah dipasang dan sudah online di [rimbun.streamlit.app](https://rimbun.streamlit.app), menunggu digabung ke `main`.
+24 Desember 2026, di branch `tampilan-hutan`. Semua bagian sudah dipasang dan sudah online di [rimbun.streamlit.app](https://rimbun.streamlit.app), dan sudah digabung ke `main` lewat PR #3.
 
 ### Yang sudah dikerjakan
 
