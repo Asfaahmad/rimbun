@@ -88,6 +88,7 @@
   }
 
   function siapkanPulau() {
+    if (R.sempit.matches) return; // di HP yang tampil tabel kecil
     pulau = $$('#banding .pulau').map((kanvas) => {
       const hutan = new Kanopi(kanvas, R.peta.artikel, { tenang: true });
       const lebar = Math.min(Math.floor(kanvas.parentNode.clientWidth), 330);
@@ -108,22 +109,46 @@
     gambarPulau(id);
   }
 
+  /** Untuk HP: satu daftar artikel dengan posisinya di tiap metode. */
+  function tabelKecil() {
+    const n = keadaan.jumlah;
+    const semua = new Map(KOLOM.flatMap(teratas).map((x) => [x.id, x]));
+    const nilai = (id) => KOLOM.reduce((jumlah, m) => jumlah + (R.posisi(m, id, n) || n + 4), 0);
+    const urut = [...semua.values()].sort((a, b) => nilai(a.id) - nilai(b.id));
+    $('#banding-kecil').replaceChildren(
+      el('thead', {}, el('tr', {}, el('td'), ...KOLOM.map((m) => el('th', { scope: 'col' }, bunga(m, 26), m)))),
+      el('tbody', {}, ...urut.map((x) => el('tr', {},
+        el('th', { scope: 'row' }, R.judulArtikel(R.artikel(x.id))),
+        ...KOLOM.map((m) => {
+          const posisi = R.posisi(m, x.id, n);
+          return el('td', {}, posisi
+            ? el('span', { class: `posisi m-${METODE[m].bunga}${x.relevan ? '' : ' kosong'}` }, String(posisi))
+            : el('span', { 'aria-label': `tidak masuk ${n} teratas` }, '–'));
+        })))),
+    );
+  }
+
   function tampilkanBanding() {
     const { teks, berlabel } = R.data;
     const n = keadaan.jumlah;
     const sama = teratas('BM25').filter((x) => R.posisi('Semantic', x.id, n)).length;
     isiPilihan($('#kueri-banding'), teks);
     R.aturJumlah($('#jumlah-banding'));
-    $('#ringkas-banding').textContent = `${JUMLAH[sama]} artikel yang masuk ${n} teratas BM25 sekaligus Semantic untuk “${teks}”. Garis menghubungkan artikel yang sama, dan Hybrid di tengah menggabungkan keduanya.`;
-    $('#catatan-banding').textContent = `${berlabel
-      ? 'Bunga berwarna di kanan judul berarti artikel itu berlabel relevan, bunga kosong berarti tidak.'
-      : 'Kueri ini di luar sepuluh kueri uji, jadi artikelnya belum punya label relevan.'} Peta kecil menunjukkan letak hasilnya di hutan.`;
+    const hp = R.sempit.matches;
+    const tanpaLabel = 'Kueri ini di luar sepuluh kueri uji, jadi artikelnya belum punya label relevan.';
+    $('#ringkas-banding').textContent = `${JUMLAH[sama]} artikel yang masuk ${n} teratas BM25 sekaligus Semantic${hp
+      ? '. Angka di bawah adalah posisinya di tiap metode.'
+      : ` untuk “${teks}”. Garis menghubungkan artikel yang sama, dan Hybrid di tengah menggabungkan keduanya.`}`;
+    $('#catatan-banding').textContent = hp
+      ? `${berlabel ? 'Kotak berwarna berarti berlabel relevan.' : tanpaLabel} Tanda minus berarti tidak masuk ${n} teratas.`
+      : `${berlabel ? 'Bunga berwarna di kanan judul berarti artikel itu berlabel relevan, bunga kosong berarti tidak.' : tanpaLabel} Peta kecil menunjukkan letak hasilnya di hutan.`;
     $('#banding').replaceChildren(
       kolomMetode('BM25'), jalur('BM25', 'Hybrid', WARNA_JALUR[0]),
       kolomMetode('Hybrid'), jalur('Hybrid', 'Semantic', WARNA_JALUR[1]),
       kolomMetode('Semantic'),
     );
     siapkanPulau();
+    tabelKecil();
   }
 
   $('#kueri-banding').addEventListener('change', (e) => R.buka({ kueri: e.target.value }));
@@ -131,7 +156,6 @@
     const jumlah = Number(e.target.dataset.jumlah);
     if (jumlah && jumlah !== keadaan.jumlah) R.buka({ jumlah }, { ganti: true });
   });
-  addEventListener('resize', () => keadaan.halaman === 'bandingkan' && siapkanPulau());
 
   /* ---------- Evaluasi ---------- */
 
@@ -211,7 +235,10 @@
   $('#kueri-cara').addEventListener('change', (e) => R.buka({ kueri: e.target.value }));
 
   Object.assign(R.HALAMAN, {
-    bandingkan: { judul: () => `Bandingkan: ${R.data.teks} | Rimbun`, punyaKueri: true, butuhHasil: true, tampil: tampilkanBanding },
+    bandingkan: {
+      judul: () => `Bandingkan: ${R.data.teks} | Rimbun`,
+      punyaKueri: true, butuhHasil: true, tampil: tampilkanBanding, ukurUlang: tampilkanBanding,
+    },
     evaluasi: { judul: () => 'Evaluasi | Rimbun', tampil: tampilkanEvaluasi },
     'cara-kerja': { judul: () => 'Cara kerja | Rimbun', punyaKueri: true, tampil: tampilkanCara },
   });

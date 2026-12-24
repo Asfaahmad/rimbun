@@ -18,6 +18,7 @@
 
   const PUTARAN = Math.PI * 2;
   const LANTAI = '#0B3B30';
+  const LEWAT = 34; // hutan penuh sedikit melewati tepi layar (px)
   const JENIS = { berita: 0, 'ide-inovasi': 1, aksi: 2 };
 
   // Daun tua ke daun muda, masing-masing [gelap, tengah, terang].
@@ -294,7 +295,8 @@
 
     /* ---------- tata letak ---------- */
 
-    pindah(wadah, animasi) {
+    pindah(tujuan, animasi) {
+      const wadah = tujuan.rumpang ? { ...tujuan, rumpang: this.potong(tujuan.rumpang) } : tujuan;
       this.wadah = wadah;
       const t = wadah.mode === 'pulau' ? this.tataPulau(wadah) : this.tata(wadah);
       this.siapkanGambar(t.R);
@@ -319,6 +321,19 @@
       this.gambar();
     }
 
+    /** Rumpang tidak boleh melewati batas hutan, supaya luas yang tersisa untuk pohon tidak habis. */
+    potong({ x, y, w, h, sudut }) {
+      const kiri = Math.max(x, -LEWAT);
+      const atas = Math.max(y, -LEWAT);
+      return {
+        x: kiri,
+        y: atas,
+        w: Math.min(x + w, this.lebar + LEWAT) - kiri,
+        h: Math.min(y + h, this.tinggi + LEWAT) - atas,
+        sudut,
+      };
+    }
+
     /** Pulau berukuran sama cukup dihitung sekali, lalu digeser. */
     tataPulau({ x, y, w, h }) {
       const kunci = `${Math.round(w)}x${Math.round(h)}|${this.pohon.length}`;
@@ -331,7 +346,7 @@
       const n = P.length;
       const pulau = wadah.mode === 'pulau';
       const rumpang = pulau ? null : wadah.rumpang;
-      const lewat = pulau ? 0 : 34; // hutan penuh sedikit melewati tepi layar
+      const lewat = pulau ? 0 : LEWAT;
       const x0 = pulau ? wadah.x : -lewat;
       const y0 = pulau ? wadah.y : -lewat;
       const W = pulau ? wadah.w : this.lebar + 2 * lewat;

@@ -53,8 +53,6 @@
     </defs>
   </svg>
 
-  <canvas id="hutan" aria-hidden="true"></canvas>
-
   <header class="kepala isi" hidden>
     <a class="merek" href="#/" aria-label="Rimbun, kembali ke pencarian">Rimbun</a>
     <nav class="menu" aria-label="Halaman">
@@ -157,6 +155,7 @@
       </div>
       <p class="pengantar" id="ringkas-banding"></p>
       <div class="banding" id="banding"></div>
+      <table class="banding-kecil" id="banding-kecil"></table>
       <p class="catatan" id="catatan-banding"></p>
     </section>
 
@@ -217,6 +216,9 @@
     </section>
   </main>
 
+  <canvas id="hutan" tabindex="0" role="application" aria-label="Hutan artikel. Tombol panah untuk berpindah pohon, Enter untuk membuka artikelnya, Escape untuk menutup."></canvas>
+  <p class="sr" id="suara" aria-live="polite"></p>
+
   <aside class="kartu" id="kartu" aria-label="Artikel di pohon ini" hidden>
     <b id="kartu-judul"></b>
     <p class="meta" id="kartu-meta"></p>
@@ -228,6 +230,13 @@
       </div>
     </div>
   </aside>
+
+  <nav class="menu-bawah isi" aria-label="Halaman">
+    <a href="#/" data-ke="hasil">Cari</a>
+    <a href="#/bandingkan" data-ke="bandingkan">Bandingkan</a>
+    <a href="#/evaluasi" data-ke="evaluasi">Evaluasi</a>
+    <a href="#/cara-kerja" data-ke="cara-kerja">Cara kerja</a>
+  </nav>
 
   <noscript><p class="tanpa-js">Rimbun membutuhkan JavaScript untuk mencari dan menggambar hutannya.</p></noscript>
 </body>

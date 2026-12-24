@@ -25,6 +25,7 @@
   const KUERI_AWAL = 'pengelolaan limbah makanan';
 
   const tenang = matchMedia('(prefers-reduced-motion: reduce)');
+  const sempit = matchMedia('(max-width: 860px)'); // sama dengan batas HP di style.css
   const keadaan = { halaman: '', kueri: '', metode: 'Semantic', jumlah: 5 };
 
   let peta = null; // isi peta.json
@@ -116,7 +117,8 @@
         .sort((a, b) => a.rank - b.rank)
         .map((r) => ({ id: r.doc_id, ...label.get(r.doc_id) }));
     }
-    const jawaban = { teks: uji ? uji.teks : teks, hasil, berlabel: Boolean(uji) };
+    const berlabel = Boolean(uji) && NAMA_METODE.every((m) => hasil[m].every((x) => label.has(x.id)));
+    const jawaban = { teks: uji ? uji.teks : teks, hasil, berlabel };
     simpanan.set(kunci, jawaban);
     return jawaban;
   }
@@ -139,11 +141,16 @@
     const H = innerHeight;
     if (keadaan.halaman === 'beranda') {
       const b = $('#rumpang').getBoundingClientRect();
-      const ruang = { x: 86, y: 50 };
-      hutan.pindah({
-        mode: 'penuh',
-        rumpang: { x: b.left - ruang.x, y: b.top - ruang.y, w: b.width + ruang.x * 2, h: b.height + ruang.y * 2 },
-      }, animasi);
+      const penuh = sempit.matches && !saran.hidden; // saran memenuhi layar HP
+      const x = penuh ? 46 : sempit.matches ? 34 : 86;
+      const y = penuh ? 40 : sempit.matches ? 34 : 50;
+      const rumpang = { x: b.left - x, y: b.top - y, w: b.width + x * 2, h: b.height + y * 2, sudut: penuh ? 8 : 3 };
+      // Isinya lebih tinggi dari layar, misalnya di HP mendatar: sisakan hutan di kiri dan kanan saja.
+      if (rumpang.h > H) Object.assign(rumpang, { y: -40, h: H + 80, sudut: 8 });
+      hutan.pindah({ mode: 'penuh', rumpang }, animasi);
+    } else if (sempit.matches) { // di atas daftar hasil
+      const batas = $('.hasil-isi').getBoundingClientRect().top + scrollY;
+      hutan.pindah({ mode: 'pulau', x: 14, y: 68, w: W - 28, h: batas - 80 }, animasi);
     } else {
       hutan.pindah({ mode: 'pulau', x: W * 0.6 + 10, y: 86, w: W * 0.4 - 40, h: H - 170 }, animasi);
     }
@@ -201,6 +208,10 @@
     const tautan = $('#kartu-tautan');
     tautan.hidden = !TAUTAN_AMAN.test(a.url);
     if (!tautan.hidden) tautan.href = a.url;
+    if (sempit.matches) { // di HP kartunya menempel di bawah, diatur dari CSS
+      kartu.removeAttribute('style');
+      return;
+    }
     const letak = letakKartu(hutan.posisi(id), id, kartu.offsetWidth, kartu.offsetHeight);
     kartu.style.left = `${letak.x}px`;
     kartu.style.top = `${letak.y}px`;
@@ -264,6 +275,76 @@
     if (!p) bukaSaran(false);
   });
 
+  // Di HP kartu menutupi daftar, jadi ditutup begitu halaman digulir.
+  addEventListener('scroll', () => { if (sempit.matches && terpilih) pilih(null); }, { passive: true });
+
+  /* ---------- hutan dengan keyboard ---------- */
+
+  const ARAH = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+
+  /** Pohon terdekat ke arah itu. Yang menyimpang dari garis lurus dihitung lebih jauh. */
+  function pohonKeArah(dari, [ax, ay]) {
+    let terbaik = null;
+    let terdekat = Infinity;
+    for (const p of hutan.pohon) {
+      if (p.id === dari.id || p.x < 8 || p.y < 8 || p.x > innerWidth - 8 || p.y > innerHeight - 8) continue;
+      const dx = p.x - dari.x;
+      const dy = p.y - dari.y;
+      const maju = dx * ax + dy * ay;
+      const jarak = maju + (Math.abs(dx * ay) + Math.abs(dy * ax)) * 2.2;
+      if (maju >= 4 && jarak < terdekat) {
+        terdekat = jarak;
+        terbaik = p;
+      }
+    }
+    return terbaik;
+  }
+
+  function tunjukPohon(p) {
+    if (!p) return;
+    if (terpilih) pilih(null);
+    sorotkan(p.id, 'pohon');
+    const a = artikel.get(p.id);
+    $('#suara').textContent = `${a.judul}. ${keterangan(a)}`;
+  }
+
+  const kanvasHutan = $('#hutan');
+
+  kanvasHutan.addEventListener('keydown', (e) => {
+    if (!hutan) return;
+    const id = terpilih || tersorot;
+    if (ARAH[e.key]) {
+      e.preventDefault();
+      const dari = id ? { id, ...hutan.posisi(id) } : { x: innerWidth / 2, y: 0 };
+      tunjukPohon(pohonKeArah(dari, ARAH[e.key]));
+    } else if (e.key === 'Enter' && id) {
+      pilih(id);
+      $('#kartu-tautan').focus();
+    }
+  });
+
+  kanvasHutan.addEventListener('focus', () => {
+    if (hutan && kanvasHutan.matches(':focus-visible') && !tersorot) tunjukPohon(pohonKeArah({ x: innerWidth / 2, y: 0 }, ARAH.ArrowDown));
+  });
+  kanvasHutan.addEventListener('blur', () => { if (dariPohon) sorotkan(null); });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !hutan) return;
+    if (terpilih) {
+      const id = terpilih;
+      const lewatKeyboard = kartu.contains(document.activeElement) || document.activeElement === kanvasHutan;
+      pilih(null);
+      if (lewatKeyboard) { // kembali ke pohon yang tadi
+        sorotkan(id, 'pohon');
+        kanvasHutan.focus();
+      }
+    } else if (!$('#arti').hidden) {
+      $('#buka-arti').click();
+    } else if (!saran.hidden) {
+      bukaSaran(false);
+    }
+  });
+
   /* ---------- beranda ---------- */
 
   const topik = $('#topik');
@@ -304,6 +385,7 @@
     if (ya && saran.hidden) beranda.dibuka = Date.now();
     if (ya) saringSaran();
     saran.hidden = !ya;
+    $('.beranda').classList.toggle('terbuka', ya);
   }
 
   topik.addEventListener('focus', () => peta && bukaSaran(true));
@@ -462,6 +544,15 @@
     if (b && b.dataset.metode !== keadaan.metode) gantiHasil({ metode: b.dataset.metode });
   });
 
+  $('#metode').addEventListener('keydown', (e) => {
+    const i = NAMA_METODE.indexOf(keadaan.metode);
+    const ke = { ArrowRight: i + 1, ArrowLeft: i + 2, Home: 0, End: 2 }[e.key];
+    if (ke === undefined) return;
+    e.preventDefault();
+    gantiHasil({ metode: NAMA_METODE[ke % 3] });
+    $('#metode [aria-selected="true"]').focus();
+  });
+
   $('.hasil .jumlah').addEventListener('click', (e) => {
     const jumlah = Number(e.target.dataset.jumlah);
     if (jumlah && jumlah !== keadaan.jumlah) gantiHasil({ jumlah });
@@ -475,6 +566,7 @@
   /* ---------- alamat halaman: #/hasil?q=sampah+plastik&metode=BM25 ---------- */
 
   // punyaKueri: kuerinya ikut di alamat. butuhHasil: tampil setelah pencarian selesai.
+  // ukurUlang (opsional): dipanggil setelah ukuran jendela berubah.
   // halaman.js menambahkan Bandingkan, Evaluasi, dan Cara kerja ke daftar ini.
   const HALAMAN = {
     beranda: { judul: () => 'Rimbun', tampil: tampilkanBeranda },
@@ -562,11 +654,24 @@
 
   /* ---------- mulai ---------- */
 
-  addEventListener('resize', () => {
+  function sesuaikan() {
+    topik.placeholder = innerWidth < 480 ? 'Misalnya sampah plastik' : 'Ketik topik, misalnya sampah plastik';
     if (!hutan) return;
+    // Bilah alamat di HP mengecil saat digulir. Hutannya tidak perlu ditata ulang karena itu.
+    const bilah = sempit.matches && innerWidth === hutan.lebar && Math.abs(innerHeight - hutan.tinggi) < 160;
+    if (bilah && keadaan.halaman === 'hasil') return;
     hutan.ukur(innerWidth, innerHeight);
     tataHutan(false);
+    const { ukurUlang } = HALAMAN[keadaan.halaman];
+    if (ukurUlang) ukurUlang();
+  }
+
+  let tunggu = 0;
+  addEventListener('resize', () => {
+    clearTimeout(tunggu);
+    tunggu = setTimeout(sesuaikan, 120); // sekali saja setelah jendela berhenti berubah
   });
+  sesuaikan();
 
   tenang.addEventListener('change', () => hutan && hutan.aturTenang(tenang.matches));
 
@@ -601,7 +706,7 @@
   // Dipakai halaman.js untuk menambah halaman lain.
   window.Rimbun = {
     $, $$, el, bunga, HALAMAN, METODE, NAMA_METODE, KUERI_AWAL, TAUTAN_AMAN, keadaan,
-    alamat, aturJumlah, buka, kueriUji, posisi,
+    alamat, aturJumlah, buka, judulArtikel, kueriUji, posisi, sempit,
     get data() { return data; },
     get peta() { return peta; },
     artikel: (id) => artikel.get(id),
