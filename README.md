@@ -1,10 +1,42 @@
-# Rimbun — Pencarian artikel lingkungan
+# Rimbun
 
-Rimbun membandingkan BM25, pencarian semantik dengan MiniLM multibahasa, dan Reciprocal Rank Fusion (RRF) pada 350 artikel [Greeners.co](https://www.greeners.co/).
+Mesin pencari untuk 350 artikel lingkungan dari [Greeners.co](https://www.greeners.co/). Rimbun membandingkan tiga cara mencari: BM25, pencarian semantik dengan MiniLM multibahasa, dan gabungan keduanya dengan Reciprocal Rank Fusion (RRF).
 
-[Notebook eksperimen](notebooks/Tugas3_Greeners.ipynb) · [Kueri uji](evaluation/queries.csv) · [Hasil per kueri](results/per_query.csv) · [Konfigurasi](results/config.json)
+**Demo:** [rimbun.streamlit.app](https://rimbun.streamlit.app)
 
-## Demo tanpa instalasi model
+[![Beranda Rimbun: hutan 350 pohon dengan kolom cari di tengahnya](docs/beranda.jpg)](https://rimbun.streamlit.app)
+
+[Notebook eksperimen](notebooks/Tugas3_Greeners.ipynb) · [Kueri uji](evaluation/queries.csv) · [Hasil per kueri](results/per_query.csv) · [Konfigurasi](results/config.json) · [Catatan perubahan](CATATAN_PERUBAHAN.md)
+
+## Hasil evaluasi
+
+| Metode | Precision@5 | Recall@5 | MRR@5 |
+| --- | ---: | ---: | ---: |
+| BM25 | 0,8400 | 0,3397 | 0,9500 |
+| Semantik | 0,7200 | 0,2682 | 0,9500 |
+| Hibrida RRF | 0,8000 | 0,3127 | 1,0000 |
+
+Angka merupakan rata-rata sepuluh kueri. Label ditentukan secara otomatis berdasarkan aturan pada judul dan 1.600 karakter awal artikel. Penilaian manusia dapat berbeda.
+
+## Cara membaca hutan
+
+Satu pohon adalah satu artikel.
+
+| Yang terlihat | Artinya |
+| --- | --- |
+| Bentuk pohon | Kategori: berita, ide dan inovasi, atau aksi |
+| Lebar tajuk | Panjang artikel |
+| Warna daun | Tanggal terbit, makin muda makin baru |
+| Letak | Kedekatan topik, dari vektor MiniLM yang diringkas dengan t-SNE |
+| Bunga | Hasil pencarian: kuning untuk BM25, ungu untuk Semantic, jingga untuk Hybrid |
+
+![Halaman hasil: daftar artikel di kiri, peta hutan dengan pohon berbunga di kanan](docs/hasil.jpg)
+
+![Halaman Bandingkan: tiga kolom peringkat dengan garis yang menghubungkan artikel yang sama](docs/bandingkan.jpg)
+
+## Menjalankan di komputer sendiri
+
+### Mode arsip, tanpa memasang model
 
 Gunakan Python 3.11 atau 3.12. Jalankan perintah berikut dari direktori utama repositori, atau klik dua kali `scripts/ARSIP.bat` pada Windows.
 
@@ -12,9 +44,9 @@ Gunakan Python 3.11 atau 3.12. Jalankan perintah berikut dari direktori utama re
 python server.py --open
 ```
 
-Buka http://127.0.0.1:8765, pilih contoh **pengelolaan limbah makanan**, lalu pilih **Bandingkan**. Mode arsip menggunakan sepuluh kueri tersimpan. Tekan Ctrl+C untuk menghentikan server sebelum berpindah mode.
+Buka http://127.0.0.1:8765, klik kolom cari, pilih **pengelolaan limbah makanan**, lalu buka **Bandingkan metode**. Mode arsip menggunakan sepuluh kueri tersimpan. Tekan Ctrl+C untuk menghentikan server sebelum berpindah mode.
 
-## Pencarian bebas
+### Mode langsung, untuk kueri bebas
 
 Pada Windows jalankan `scripts/MULAI.bat`. Pada Linux atau macOS gunakan lingkungan virtual berikut.
 
@@ -31,30 +63,45 @@ Koneksi internet diperlukan untuk memasang dependensi dan mengunduh [model MiniL
 
 | Lokasi | Isi |
 | --- | --- |
-| [notebooks](notebooks/) | Notebook Colab dengan keluaran eksperimen |
+| [engine.py](engine.py) dan [server.py](server.py) | Mesin pencarian dan server lokal |
+| [web](web/) | Antarmuka HTML, CSS, JavaScript, data peta, ikon, dan font |
+| [deploy](deploy/) | Versi Streamlit beserta daftar paketnya |
 | [data](data/) | Artikel dan matriks 350 × 384 |
+| [notebooks](notebooks/) | Notebook Colab dengan keluaran eksperimen |
 | [evaluation](evaluation/) | Kueri dan kriteria relevansi untuk 3.500 pasangan |
 | [results](results/) | Peringkat, label, metrik, konfigurasi, dan formulir peninjauan |
-| [web](web/) | Antarmuka HTML, CSS, JavaScript, ikon, dan font |
-| [scripts](scripts/) | Peluncur Windows |
-| [tests](tests/) | Pemeriksaan arsip dan pencarian langsung |
-| [server.py](server.py) dan [engine.py](engine.py) | Server lokal dan mesin pencarian |
+| [scripts](scripts/) | Peluncur Windows dan pembuat peta hutan |
+| [tests](tests/) | Pemeriksaan arsip, tampilan, dan pencarian langsung |
+| [docs](docs/) | Gambar tampilan untuk README |
+
+## Deploy
+
+Rimbun dipasang di Streamlit Community Cloud dari fork [Asfaahmad/rimbun](https://github.com/Asfaahmad/rimbun), branch `tampilan-hutan`, dengan main file path `deploy/streamlit_app.py` dan Python 3.12. Setiap push ke branch itu langsung memperbarui aplikasinya.
+
+Aplikasi Streamlit gratis tidur kalau lama tidak dibuka. Buka beberapa menit sebelum presentasi, lalu coba satu kueri bebas supaya modelnya sudah siap.
 
 ## Reproduksi eksperimen
 
 Buka notebook di Jupyter dari direktori utama atau folder notebooks. Di Colab, salin folder data dan evaluation ke `MyDrive/Temu Kembali Informasi/Tugas 3/` atau sesuaikan lokasi root pada sel konfigurasi. Setiap eksekusi menulis subfolder baru di results. Server membaca arsip utama sehingga hasil percobaan baru tidak otomatis menggantikan hasil demo.
 
-| Metode | Precision@5 | Recall@5 | MRR@5 |
-| --- | ---: | ---: | ---: |
-| BM25 | 0,8400 | 0,3397 | 0,9500 |
-| Semantik | 0,7200 | 0,2682 | 0,9500 |
-| Hibrida RRF | 0,8000 | 0,3127 | 1,0000 |
+Kalau arsip utama di data, evaluation, atau results memang diganti, buat ulang peta hutannya supaya tampilannya ikut berubah:
 
-Angka merupakan rata-rata sepuluh kueri. Label ditentukan secara otomatis berdasarkan aturan pada judul dan 1.600 karakter awal artikel. Penilaian manusia dapat berbeda. Teks dan tautan sumber Greeners.co digunakan untuk studi akademik.
+```bash
+python -m pip install numpy scipy scikit-learn
+python scripts/buat_peta.py
+```
 
 ## Pengujian
 
 - `python -m unittest tests.test_archive` memeriksa endpoint, urutan, label, dan metrik tanpa model.
+- `python -m unittest tests.test_web` memeriksa bahwa data di tampilan sama dengan data, kueri, dan hasil di repositori.
 - `python -m tests.check_live` membandingkan 300 posisi hasil dengan arsip dan mencoba kueri bebas setelah dependensi model terpasang.
 
-Proyek Temu Kembali Informasi, Informatika UMM — Ahmad Hamdan Hamidiy dan Asfa Ahmad.
+## Tim
+
+Proyek Temu Kembali Informasi, Informatika UMM.
+
+- Ahmad Hamdan Hamidiy ([@hamdanhamidiy](https://github.com/hamdanhamidiy))
+- Asfa Ahmad ([@Asfaahmad](https://github.com/Asfaahmad))
+
+Pekerjaan tiap orang tercatat di [CATATAN_PERUBAHAN.md](CATATAN_PERUBAHAN.md). Teks dan tautan sumber Greeners.co digunakan untuk studi akademik.

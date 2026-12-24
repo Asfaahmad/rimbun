@@ -1,884 +1,734 @@
-(() => {
+/*
+ * Rimbun: data, alamat halaman, kolom cari, dan daftar hasil. Hutannya digambar oleh kanopi.js.
+ *
+ * Mode arsip   : hasil sepuluh kueri uji dibaca dari peta.json, yang dibuat dari results/top10.csv.
+ *                Tidak butuh server, jadi folder web/ bisa dipasang di hosting biasa.
+ * Mode langsung: kueri bebas dijawab server.py --live lewat /find, atau Streamlit lewat streamlit.js.
+ *
+ * Teks dari luar selalu dipasang sebagai teks, tidak pernah sebagai HTML.
+ */
+(function () {
   'use strict';
 
-  const $ = (sel, root = document) => root.querySelector(sel);
-  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+  const $ = (pilih, dalam = document) => dalam.querySelector(pilih);
+  const $$ = (pilih, dalam = document) => [...dalam.querySelectorAll(pilih)];
 
-  const METHODS = ['BM25', 'Semantic', 'Hybrid'];
-  const METRICS = [
-    { key: 'P@5', perKey: 'P@5', label: 'Precision@5' },
-    { key: 'Recall@5', perKey: 'Recall@5', label: 'Recall@5' },
-    { key: 'MRR@5', perKey: 'RR@5', label: 'MRR@5' }
-  ];
-
-  const METHOD_DESC = {
-    BM25: 'Kecocokan akar kata Sastrawi, IDF Robertson positif, k₁ = 1,2 dan b = 0,75.',
-    Semantic: 'Kemiripan kosinus vektor MiniLM multibahasa menggunakan kalimat asli.',
-    Hybrid: 'Reciprocal Rank Fusion (k = 60, posisi mulai 1) tanpa menjumlahkan skor mentah.',
-    Bandingkan: 'Perbandingan tiga metode berdampingan. Skor tiap kolom berbeda skala — klik kartu untuk menyorot dokumen yang sama.'
+  const METODE = {
+    BM25: { bunga: 'bm25', jelas: 'Artikel yang memuat kata-kata kueri. Kata yang jarang ada di koleksi dihitung lebih besar.' },
+    Semantic: { bunga: 'semantic', jelas: 'Artikel yang maknanya paling dekat dengan kueri, walaupun katanya tidak persis sama.' },
+    Hybrid: { bunga: 'hybrid', jelas: 'Gabungan urutan BM25 dan Semantic. Artikel yang tinggi di keduanya naik ke atas.' },
   };
+  const NAMA_METODE = Object.keys(METODE);
+  const KATEGORI = { berita: 'Berita', 'ide-inovasi': 'Ide & Inovasi', aksi: 'Aksi' };
+  const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+  const TAUTAN_AMAN = /^https:\/\/(www\.)?greeners\.co\//i;
+  const KUERI_AWAL = 'pengelolaan limbah makanan';
 
-  const METRIC_EXPLAIN = {
-    'P@5': 'Proporsi artikel berlabel relevan di antara lima hasil pertama.',
-    'Recall@5': 'Bagian dari seluruh artikel relevan pada koleksi yang tertangkap di lima posisi pertama.',
-    'MRR@5': 'Rata-rata kebalikan posisi hasil relevan pertama di 10 kueri (bukan akurasi). Nilai 100% berarti peringkat #1 relevan pada semua kueri uji.'
-  };
+  const tenang = matchMedia('(prefers-reduced-motion: reduce)');
+  const sempit = matchMedia('(max-width: 860px)'); // sama dengan batas HP di style.css
+  const keadaan = { halaman: '', kueri: '', metode: 'Semantic', jumlah: 5 };
 
-  const GREENERS_RE = /^https:\/\/(www\.)?greeners\.co\//i;
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const supportsViewTimeline = typeof CSS !== 'undefined' && CSS.supports && CSS.supports('animation-timeline: view()');
+  let peta = null; // isi peta.json
+  let artikel = null; // Map id -> artikel
+  let hutan = null; // Kanopi
+  let data = null; // hasil untuk kueri yang sedang dibuka
+  let langsung = false; // ada yang bisa menjawab kueri bebas
 
-  let info = null;
-  let rows = [];
-  let activeMethod = 'Semantic';
-  let resultLimit = 5;
-  let activeMetric = 'P@5';
-  let selectedDocId = null;
-  let requestSeq = 0;
-  let activeController = null;
-  let suppressDialogFocusReturn = false;
+  /* ---------- bantuan ---------- */
 
-  // Safe DOM factory (textContent only — zero innerHTML with external/user data)
-  function el(tag, attrs = {}, text = '') {
-    const node = document.createElement(tag);
-    for (const [k, v] of Object.entries(attrs)) {
-      if (v === null || v === undefined || v === false) continue;
-      if (k === 'class') node.className = v;
-      else if (k === 'dataset') Object.assign(node.dataset, v);
-      else if (v === true) node.setAttribute(k, '');
-      else node.setAttribute(k, String(v));
+  function el(tag, atribut = {}, ...isi) {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(atribut)) {
+      if (v === false || v == null) continue;
+      if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+      else n.setAttribute(k, v === true ? '' : v);
     }
-    if (text !== '') node.textContent = text;
-    return node;
+    n.append(...isi.filter((x) => x != null));
+    return n;
   }
 
-  function arrowSvg(size = 14) {
+  /** Bunga berwarna untuk metode itu. kosong: hanya garisnya. */
+  function bunga(metode, ukuran, { kosong = false, label = '' } = {}) {
     const ns = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(ns, 'svg');
-    svg.setAttribute('width', String(size));
-    svg.setAttribute('height', String(size));
-    svg.setAttribute('viewBox', '0 0 24 24');
-    svg.setAttribute('fill', 'none');
-    svg.setAttribute('stroke', 'currentColor');
-    svg.setAttribute('stroke-width', '2');
-    svg.setAttribute('stroke-linecap', 'round');
-    svg.setAttribute('stroke-linejoin', 'round');
-    svg.setAttribute('aria-hidden', 'true');
-    const path = document.createElementNS(ns, 'path');
-    path.setAttribute('d', 'M7 17 17 7M9 7h8v8');
-    svg.appendChild(path);
+    const use = document.createElementNS(ns, 'use');
+    svg.setAttribute('class', `bunga m-${METODE[metode].bunga}${kosong ? ' kosong' : ''}`);
+    svg.setAttribute('width', ukuran);
+    svg.setAttribute('height', ukuran);
+    if (label) {
+      svg.setAttribute('role', 'img');
+      svg.setAttribute('aria-label', label);
+    } else {
+      svg.setAttribute('aria-hidden', 'true');
+    }
+    use.setAttribute('href', `#bunga-${METODE[metode].bunga}`);
+    svg.append(use);
     return svg;
   }
 
-  function fmtPct(raw) {
-    const n = Number(raw);
-    return Number.isFinite(n)
-      ? n.toLocaleString('id-ID', { style: 'percent', maximumFractionDigits: 2 })
-      : '—';
+  const bulan = (iso) => `${BULAN[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
+  const tanggal = (iso) => `${Number(iso.slice(8, 10))} ${bulan(iso)}`;
+  const keterangan = (a) => `${KATEGORI[a.kategori] || a.kategori}, ${tanggal(a.tanggal)}`;
+  const rapikan = (teks) => teks.trim().replace(/\s+/g, ' ');
+
+  /* ---------- data dan pencarian ---------- */
+
+  async function muat(alamat, pilihan) {
+    const jawaban = await fetch(alamat, pilihan);
+    if (!jawaban.ok) throw new Error(`${alamat}: ${jawaban.status}`);
+    return jawaban.json();
   }
 
-  function fmtDec(raw) {
-    const n = Number(raw);
-    return Number.isFinite(n)
-      ? n.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-      : '—';
+  /** Yang menjawab kueri bebas. arsipDulu: sepuluh kueri uji tetap dijawab dari peta.json. */
+  const penjawab = window.RimbunStreamlit || {
+    arsipDulu: false,
+    lama: 'Masih mencari…',
+    putus: 'Server tidak menjawab. Pastikan server.py masih berjalan, lalu coba lagi.',
+    siap: () => muat('info').then((info) => Boolean(info.live)).catch(() => false),
+    cari: (teks, sinyal) => muat(`find?q=${encodeURIComponent(teks)}`, { signal: sinyal }),
+  };
+
+  const kueriUji = (teks) => peta.kueri.find((q) => q.teks === teks.toLowerCase());
+  const simpanan = new Map(); // jawaban yang sudah pernah diterima
+  let pengirim = null;
+
+  /** Kueri yang belum dijawab dibatalkan begitu ada kueri lain atau halaman lain dibuka. */
+  function batalkan() {
+    if (pengirim) pengirim.abort();
+    pengirim = null;
   }
 
-  function fmtScore(raw) {
-    const n = Number(raw);
-    return Number.isFinite(n) ? n.toFixed(5) : '0.00000';
-  }
+  /**
+   * Mengembalikan { teks, hasil: { BM25: [{ id, relevan, cocok }], Semantic: [], Hybrid: [] }, berlabel }.
+   * relevan dan cocok hanya ada untuk sepuluh kueri uji, karena hanya itu yang punya label.
+   */
+  async function cari(teks) {
+    const uji = kueriUji(teks);
+    if (uji && (!langsung || penjawab.arsipDulu)) return { teks: uji.teks, hasil: uji.hasil, berlabel: true };
+    if (!langsung) throw new Error('Mode arsip hanya memuat sepuluh kueri uji. Pilih salah satu.');
+    const kunci = teks.toLowerCase();
+    if (simpanan.has(kunci)) return simpanan.get(kunci);
 
-  function setStatus(text, isError = false) {
-    const wrap = $('.status-line');
-    $('#msg').textContent = text;
-    wrap.classList.toggle('is-error', Boolean(text && isError));
-  }
-
-  function setLoading(on) {
-    $('#loading-dot').hidden = !on;
-    if (on) setStatus('Mencari…', false);
-  }
-
-  // ========================================================================
-  // FLOATING NAVBAR & SCROLL FALLBACKS
-  // ========================================================================
-  let scrollRaf = false;
-  function onScrollFrame() {
-    scrollRaf = false;
-    document.body.classList.toggle('nav-floating', window.scrollY > 48);
-
-    // Fallback sun parallax if CSS scroll-timeline is unsupported
-    if (!supportsViewTimeline && !reducedMotion.matches) {
-      const vh = window.innerHeight || 800;
-      const p = Math.min(Math.max(window.scrollY / (vh * 0.8), 0), 1);
-      $('#sun').style.setProperty('--sun-p', p.toFixed(4));
+    batalkan();
+    pengirim = new AbortController();
+    let baris;
+    try {
+      baris = await penjawab.cari(teks, pengirim.signal);
+    } catch (galat) {
+      if (galat.name === 'AbortError') throw galat;
+      throw new Error(penjawab.putus);
     }
+    if (baris.error) throw new Error(baris.error);
+    if (!baris.length) throw new Error('Tidak ada artikel yang cocok. Coba kata lain.');
+
+    const label = new Map();
+    if (uji) for (const m of NAMA_METODE) for (const x of uji.hasil[m]) label.set(x.id, { relevan: x.relevan, cocok: x.cocok });
+    const hasil = {};
+    for (const m of NAMA_METODE) {
+      hasil[m] = baris
+        .filter((r) => r.method === m && artikel.has(r.doc_id))
+        .sort((a, b) => a.rank - b.rank)
+        .map((r) => ({ id: r.doc_id, ...label.get(r.doc_id) }));
+    }
+    const berlabel = Boolean(uji) && NAMA_METODE.every((m) => hasil[m].every((x) => label.has(x.id)));
+    const jawaban = { teks: uji ? uji.teks : teks, hasil, berlabel };
+    simpanan.set(kunci, jawaban);
+    return jawaban;
   }
 
-  window.addEventListener('scroll', () => {
-    if (!scrollRaf) {
-      scrollRaf = true;
-      window.requestAnimationFrame(onScrollFrame);
-    }
-  }, { passive: true });
-  onScrollFrame();
+  /** Posisi artikel di sebuah metode, atau 0 kalau tidak masuk daftar. */
+  const posisi = (metode, id, batas = 10) => data.hasil[metode].slice(0, batas).findIndex((x) => x.id === id) + 1;
 
-  // IntersectionObserver fallback for .lift-item when CSS view timeline unsupported
-  function initLiftFallback() {
-    if (supportsViewTimeline || reducedMotion.matches || !('IntersectionObserver' in window)) return;
-    document.documentElement.classList.add('js-io');
-    const obs = new IntersectionObserver(entries => {
-      for (const entry of entries) {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('is-in');
-          obs.unobserve(entry.target);
-        }
-      }
-    }, { threshold: 0.12 });
+  const cocokJudul = (teks) => {
+    const kata = teks.toLowerCase().split(/\s+/).filter((k) => k.length > 1);
+    return peta.artikel.filter((a) => kata.every((k) => a.judul.toLowerCase().includes(k)));
+  };
 
-    $$('.lift-item').forEach(node => obs.observe(node));
-  }
+  /* ---------- hutan ---------- */
 
-  // ========================================================================
-  // DETERMINISTIC 7-LAYER ATMOSPHERIC MOUNTAIN CANVAS
-  // Re-renders ONLY when canvas dimensions actually change
-  // ========================================================================
-  const canvas = $('#terrain');
-  const ctx = canvas.getContext('2d');
-  let lastCanvasW = 0;
-  let lastCanvasH = 0;
+  const adaHutan = () => hutan && (keadaan.halaman === 'beranda' || keadaan.halaman === 'hasil');
 
-  function drawTerrain(force = false) {
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    const w = Math.max(1, Math.round(canvas.clientWidth * dpr));
-    const h = Math.max(1, Math.round(canvas.clientHeight * dpr));
-    if (!force && w === lastCanvasW && h === lastCanvasH) return;
-    lastCanvasW = w;
-    lastCanvasH = h;
-
-    canvas.width = w;
-    canvas.height = h;
-    ctx.clearRect(0, 0, w, h);
-
-    // 7 atmospheric layers: misty apricot -> terracotta -> dusky ridge -> deep evergreen #092523
-    const layers = [
-      { top: '#f4ae6b', bot: '#eba05c', baseY: 0.44, amp: 0.088, freq: 7.4, phase: 0.2, trees: 0 },
-      { top: '#e0854e', bot: '#d47443', baseY: 0.51, amp: 0.084, freq: 7.9, phase: 1.9, trees: 0 },
-      { top: '#b05b3c', bot: '#9e4c34', baseY: 0.58, amp: 0.080, freq: 8.2, phase: 3.6, trees: 0 },
-      { top: '#693c35', bot: '#593330', baseY: 0.65, amp: 0.074, freq: 8.6, phase: 5.2, trees: 0 },
-      { top: '#2c453f', bot: '#233b36', baseY: 0.72, amp: 0.068, freq: 8.4, phase: 6.9, trees: 0.014 },
-      { top: '#133935', bot: '#0f302d', baseY: 0.79, amp: 0.062, freq: 8.8, phase: 8.7, trees: 0.022 },
-      { top: '#092523', bot: '#092523', baseY: 0.86, amp: 0.056, freq: 8.2, phase: 10.4, trees: 0.030 }
-    ];
-
-    let seed = 79;
-    const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-
-    layers.forEach((layer, j) => {
-      const pts = new Float32Array(w + 1);
-      for (let x = 0; x <= w; x++) {
-        const t = x / w;
-        const k = t * layer.freq + layer.phase;
-        // Valley dip near center to frame the rising sun calmly
-        const valley = -0.32 * Math.pow(Math.abs(2 * t - 1), 1.55);
-        const ridge =
-          layer.baseY +
-          valley +
-          layer.amp * Math.sin(k) +
-          0.032 * Math.sin(2.1 * k + 1.1) +
-          0.013 * Math.cos(5.0 * k) +
-          0.005 * Math.sin(16.0 * k) +
-          rand() * 0.007;
-        pts[x] = ridge * h;
-      }
-
-      const grad = ctx.createLinearGradient(0, Math.min(...pts), 0, h);
-      grad.addColorStop(0, layer.top);
-      grad.addColorStop(1, layer.bot);
-
-      ctx.beginPath();
-      ctx.moveTo(0, h);
-      for (let x = 0; x <= w; x++) ctx.lineTo(x, pts[x]);
-      ctx.lineTo(w, h);
-      ctx.closePath();
-      ctx.fillStyle = grad;
-      ctx.fill();
-
-      // Subtle atmospheric mist glaze on distant/mid layers
-      if (j < 4) {
-        ctx.save();
-        ctx.globalAlpha = 0.07;
-        ctx.fillStyle = '#fff2d8';
-        ctx.fill();
-        ctx.restore();
-      }
-
-      // Deterministic small pine silhouettes on foreground ridges
-      if (layer.trees > 0) {
-        ctx.fillStyle = layer.top;
-        const step = Math.max(2, Math.round(2 * dpr));
-        for (let x = 0; x < w; x += step) {
-          const r = rand();
-          const s = Math.pow(r, 2.7) * layer.trees * h;
-          if (s < 2.2) continue;
-          const y = pts[x];
-          const halfW = s * 0.24;
-          ctx.beginPath();
-          ctx.moveTo(x - halfW, y + 4);
-          ctx.lineTo(x, y - s);
-          ctx.lineTo(x + halfW, y + 4);
-          ctx.closePath();
-          ctx.fill();
-        }
-      }
-    });
-
-    // Subtle film grain on the painted landscape only (keeps transparent sky untouched)
-    const img = ctx.getImageData(0, 0, w, h);
-    const data = img.data;
-    for (let i = 0; i < data.length; i += 4) {
-      if (data[i + 3] === 0) continue;
-      const grain = (rand() - 0.5) * 14;
-      data[i] = Math.min(255, Math.max(0, data[i] + grain));
-      data[i + 1] = Math.min(255, Math.max(0, data[i + 1] + grain));
-      data[i + 2] = Math.min(255, Math.max(0, data[i + 2] + grain));
-    }
-    ctx.putImageData(img, 0, 0);
-  }
-
-  drawTerrain(true);
-  let resizeTimer = null;
-  window.addEventListener('resize', () => {
-    window.clearTimeout(resizeTimer);
-    resizeTimer = window.setTimeout(() => drawTerrain(false), 180);
-  });
-
-  // ========================================================================
-  // POPOVER CONTOH PENCARIAN (KEYBOARD + OUTSIDE CLICK + FOCUS RETURN)
-  // ========================================================================
-  const examplesBtn = $('#examples');
-  const suggestPop = $('#suggest');
-
-  function setPopover(open, returnFocus = false) {
-    suggestPop.hidden = !open;
-    examplesBtn.setAttribute('aria-expanded', String(open));
-    if (open) {
-      const first = suggestPop.querySelector('.suggest-item');
-      if (first) first.focus();
-    } else if (returnFocus) {
-      examplesBtn.focus();
-    }
-  }
-
-  examplesBtn.addEventListener('click', () => {
-    setPopover(suggestPop.hidden, false);
-  });
-
-  examplesBtn.addEventListener('keydown', e => {
-    if (e.key === 'ArrowDown' && suggestPop.hidden) {
-      e.preventDefault();
-      setPopover(true, false);
-    }
-  });
-
-  suggestPop.addEventListener('keydown', e => {
-    const items = $$('.suggest-item', suggestPop);
-    if (!items.length) return;
-    const idx = items.indexOf(document.activeElement);
-
-    if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      items[(idx + 1) % items.length].focus();
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      items[(idx - 1 + items.length) % items.length].focus();
-    } else if (e.key === 'Home') {
-      e.preventDefault();
-      items[0].focus();
-    } else if (e.key === 'End') {
-      e.preventDefault();
-      items[items.length - 1].focus();
-    } else if (e.key === 'Escape') {
-      e.preventDefault();
-      setPopover(false, true);
-    }
-  });
-
-  document.addEventListener('click', e => {
-    if (!suggestPop.hidden && !e.target.closest('#suggest, #examples')) {
-      setPopover(false, false);
-    }
-  });
-
-  // ========================================================================
-  // SEPARATE NATIVE DIALOGS (CARA KERJA & EVALUASI)
-  // ========================================================================
-  const dialogHow = $('#dialog-how');
-  const dialogEval = $('#dialog-eval');
-  const btnHow = $('#how');
-  const btnEval = $('#eval');
-
-  function openModal(dialog) {
-    setPopover(false, false);
-    if (!dialog.open) dialog.showModal();
-  }
-
-  btnHow.addEventListener('click', () => openModal(dialogHow));
-  btnEval.addEventListener('click', () => {
-    renderEval();
-    openModal(dialogEval);
-  });
-
-  $$('[data-close]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const dlg = $('#' + btn.dataset.close);
-      if (dlg && dlg.open) dlg.close();
-    });
-  });
-
-  // Close when clicking backdrop outside modal box
-  [dialogHow, dialogEval].forEach(dlg => {
-    dlg.addEventListener('click', e => {
-      const rect = dlg.getBoundingClientRect();
-      const inside =
-        e.clientX >= rect.left &&
-        e.clientX <= rect.right &&
-        e.clientY >= rect.top &&
-        e.clientY <= rect.bottom;
-      if (!inside) dlg.close();
-    });
-  });
-
-  dialogHow.addEventListener('close', () => {
-    if (!suppressDialogFocusReturn) btnHow.focus();
-    suppressDialogFocusReturn = false;
-  });
-
-  dialogEval.addEventListener('close', () => {
-    if (!suppressDialogFocusReturn) btnEval.focus();
-    suppressDialogFocusReturn = false;
-  });
-
-  // ========================================================================
-  // EVALUASI (SUMMARY + PER FROM /info — MACRO K=5 ONLY)
-  // ========================================================================
-  function renderEval() {
-    if (!info) return;
-
-    const metricWrap = $('#metric');
-    if (!metricWrap.children.length) {
-      METRICS.forEach(m => {
-        const b = el('button', {
-          type: 'button',
-          class: 'tab-btn' + (activeMetric === m.key ? ' active' : ''),
-          dataset: { metric: m.key },
-          'aria-pressed': String(activeMetric === m.key)
-        }, m.label);
-        b.addEventListener('click', () => {
-          activeMetric = m.key;
-          renderEval();
-          b.focus();
-        });
-        metricWrap.append(b);
-      });
+  function tataHutan(animasi) {
+    if (!adaHutan()) return;
+    const W = document.documentElement.clientWidth;
+    const H = innerHeight;
+    if (keadaan.halaman === 'beranda') {
+      const b = $('#rumpang').getBoundingClientRect();
+      const penuh = sempit.matches && !saran.hidden; // saran memenuhi layar HP
+      const x = penuh ? 46 : sempit.matches ? 34 : 86;
+      const y = penuh ? 40 : sempit.matches ? 34 : 50;
+      const rumpang = { x: b.left - x, y: b.top - y, w: b.width + x * 2, h: b.height + y * 2, sudut: penuh ? 8 : 3 };
+      // Isinya lebih tinggi dari layar, misalnya di HP mendatar: sisakan hutan di kiri dan kanan saja.
+      if (rumpang.h > H) Object.assign(rumpang, { y: -40, h: H + 80, sudut: 8 });
+      hutan.pindah({ mode: 'penuh', rumpang }, animasi);
+    } else if (sempit.matches) { // di atas daftar hasil
+      const batas = $('.hasil-isi').getBoundingClientRect().top + scrollY;
+      hutan.pindah({ mode: 'pulau', x: 14, y: 68, w: W - 28, h: batas - 80 }, animasi);
     } else {
-      $$('.tab-btn', metricWrap).forEach(b => {
-        const act = b.dataset.metric === activeMetric;
-        b.classList.toggle('active', act);
-        b.setAttribute('aria-pressed', String(act));
-      });
+      hutan.pindah({ mode: 'pulau', x: W * 0.6 + 10, y: 86, w: W * 0.4 - 40, h: H - 170 }, animasi);
     }
-
-    const bars = $('#bars');
-    bars.replaceChildren();
-    const ordered = METHODS
-      .map(m => info.summary.find(r => r.method === m))
-      .filter(Boolean);
-    const maxVal = Math.max(...ordered.map(r => Number(r[activeMetric]) || 0));
-
-    ordered.forEach(r => {
-      const val = Number(r[activeMetric]) || 0;
-      const item = el('div');
-      const head = el('div', { class: 'eval-row-head' });
-      head.append(
-        el('span', {}, r.method),
-        el('span', { class: 'eval-row-val' }, `${fmtPct(val)}`)
-      );
-      const track = el('div', { class: 'eval-track' });
-      const fill = el('div', {
-        class: 'eval-fill' + (val === maxVal ? ' is-top' : ''),
-        style: `--scale:${Math.min(Math.max(val, 0), 1)}`
-      });
-      track.append(fill);
-      item.append(head, track);
-      bars.append(item);
-    });
-
-    $('#explain').textContent = METRIC_EXPLAIN[activeMetric] || '';
-
-    // Per-query table (hidden inside <details> until expanded)
-    const mObj = METRICS.find(m => m.key === activeMetric) || METRICS[0];
-    const perCol = mObj.perKey;
-    $('#breakdown-col').textContent = perCol === 'RR@5' ? 'RR@5' : mObj.label;
-
-    const wrap = $('#breakdown');
-    wrap.replaceChildren();
-    const table = el('table', { class: 'breakdown-table' });
-    const thead = el('thead');
-    const hr = el('tr');
-    ['ID', 'Kueri', 'BM25', 'Semantic', 'Hybrid'].forEach((label, idx) => {
-      hr.append(el('th', { class: idx >= 2 ? 'num' : '' }, label));
-    });
-    thead.append(hr);
-
-    const tbody = el('tbody');
-    info.queries.forEach(q => {
-      const tr = el('tr');
-      const map = new Map(
-        info.per.filter(x => x.query_id === q.query_id).map(x => [x.method, Number(x[perCol])])
-      );
-
-      tr.append(el('td', { class: 'mono-tag' }, q.query_id));
-      const qTd = el('td');
-      const qBtn = el('button', { type: 'button', class: 'breakdown-qbtn' }, q.query);
-      qBtn.addEventListener('click', () => {
-        suppressDialogFocusReturn = true;
-        dialogEval.close();
-        go(q.query);
-      });
-      qTd.append(qBtn);
-      tr.append(qTd);
-
-      METHODS.forEach(m => {
-        const v = map.get(m);
-        tr.append(el('td', { class: 'num' }, perCol === 'RR@5' ? fmtDec(v) : fmtPct(v)));
-      });
-      tbody.append(tr);
-    });
-
-    table.append(thead, tbody);
-    wrap.append(table);
   }
 
-  // ========================================================================
-  // SEARCH RESULTS & CROSS-COLUMN COMPARISON (ZERO RE-FETCH ON TAB SWITCH)
-  // ========================================================================
-  function computePresence(data, limit) {
-    const map = new Map();
-    for (const r of data) {
-      const rank = Number(r.rank);
-      if (rank > limit) continue;
-      if (!map.has(r.doc_id)) {
-        map.set(r.doc_id, { BM25: null, Semantic: null, Hybrid: null, title: r.title });
-      }
-      map.get(r.doc_id)[r.method] = rank;
+  const pohonHasil = (daftar, metode, jumlah) =>
+    daftar.slice(0, jumlah).map((x, i) => ({ id: x.id, nomor: i + 1, warna: METODE[metode].bunga }));
+
+  function mekarkan() {
+    if (!adaHutan()) return;
+    if (keadaan.halaman === 'hasil') {
+      hutan.mekarkan(pohonHasil(data.hasil[keadaan.metode], keadaan.metode, keadaan.jumlah));
+    } else if (beranda.intip) { // kueri uji yang sedang ditunjuk
+      hutan.mekarkan(pohonHasil(beranda.intip.hasil[keadaan.metode], keadaan.metode, 5), { berurutan: false });
+    } else if (topik.value.trim().length >= 3) {
+      hutan.mekarkan(cocokJudul(topik.value).map((a) => ({ id: a.id, warna: 'judul' })), { berurutan: false });
+    } else {
+      hutan.mekarkan([]);
     }
-    return map;
   }
 
-  function syncToolbar() {
-    $$('#tabs .tab-btn').forEach(btn => {
-      const act = btn.dataset.method === activeMethod;
-      btn.classList.toggle('active', act);
-      btn.setAttribute('aria-selected', String(act));
-      btn.tabIndex = act ? 0 : -1;
-    });
+  /* ---------- kartu dan sorotan pohon ---------- */
 
-    $$('.limit-toggle .limit-btn').forEach(btn => {
-      const act = Number(btn.dataset.count) === resultLimit;
-      btn.classList.toggle('active', act);
-      btn.setAttribute('aria-pressed', String(act));
-    });
+  const kartu = $('#kartu');
+  let tersorot = null; // id pohon yang ditunjuk
+  let dariPohon = false; // ditunjuk di hutan, bukan dari daftar
+  let terpilih = null; // id pohon yang kartunya ditahan
+
+  function sorotkan(id, asal = null) {
+    if (tersorot === id && dariPohon === (asal === 'pohon')) return;
+    tersorot = id;
+    dariPohon = asal === 'pohon';
+    hutan.sorotkan(id || terpilih);
+    $$('.baris').forEach((n) => n.classList.toggle('aktif', n.dataset.id === (id || terpilih)));
+    if (!terpilih) tampilkanKartu(dariPohon ? id : null);
   }
 
-  function updateCompareHighlight() {
-    const list = $('#list');
-    const note = $('#compare-note');
+  function pilih(id) {
+    terpilih = id;
+    tersorot = null;
+    hutan.sorotkan(id);
+    $$('.baris').forEach((n) => n.classList.toggle('aktif', n.dataset.id === id));
+    tampilkanKartu(id);
+  }
 
-    if (activeMethod !== 'Bandingkan') {
-      note.hidden = true;
-      list.classList.remove('has-selection');
+  function tampilkanKartu(id) {
+    kartu.hidden = !id;
+    if (!id) return;
+    const a = artikel.get(id);
+    kartu.classList.toggle('tetap', Boolean(terpilih));
+    $('#kartu-judul').textContent = a.judul;
+    $('#kartu-meta').textContent = keterangan(a);
+    $('#kartu-rinci').hidden = !terpilih;
+    $('#kartu-cuplikan').textContent = a.cuplikan;
+    const tautan = $('#kartu-tautan');
+    tautan.hidden = !TAUTAN_AMAN.test(a.url);
+    if (!tautan.hidden) tautan.href = a.url;
+    if (sempit.matches) { // di HP kartunya menempel di bawah, diatur dari CSS
+      kartu.removeAttribute('style');
       return;
     }
+    const letak = letakKartu(hutan.posisi(id), id, kartu.offsetWidth, kartu.offsetHeight);
+    kartu.style.left = `${letak.x}px`;
+    kartu.style.top = `${letak.y}px`;
+  }
 
-    const presence = computePresence(rows, resultLimit);
-    if (selectedDocId && !presence.has(selectedDocId)) selectedDocId = null;
-
-    list.classList.toggle('has-selection', Boolean(selectedDocId));
-    $$('.result-card', list).forEach(card => {
-      const sel = Boolean(selectedDocId && card.dataset.docId === selectedDocId);
-      card.classList.toggle('is-selected', sel);
-      card.setAttribute('aria-pressed', String(sel));
+  /** Memilih sisi pohon yang paling sedikit menutupi pohon berbunga dan kolom cari. */
+  function letakKartu(p, id, lebar, tinggi) {
+    const W = document.documentElement.clientWidth;
+    const H = innerHeight;
+    const r = p.r * 1.4;
+    const jarak = 14;
+    const atas = keadaan.halaman === 'hasil' ? 80 : 12;
+    const berbunga = hutan.pohon.filter((x) => x.tMekar && x.id !== id);
+    const kolom = keadaan.halaman === 'beranda' ? $('#rumpang').getBoundingClientRect() : null;
+    const pilihan = [
+      [p.x - lebar / 2, p.y - r - jarak - tinggi],
+      [p.x - lebar / 2, p.y + r + jarak],
+      [p.x - r - jarak - lebar, p.y - tinggi / 2],
+      [p.x + r + jarak, p.y - tinggi / 2],
+    ].map(([kx, ky], i) => {
+      const x = Math.max(16, Math.min(W - lebar - 16, kx));
+      const y = Math.max(atas, Math.min(H - tinggi - 16, ky));
+      const menutup = (cx, cy, cr) => cx > x - cr && cx < x + lebar + cr && cy > y - cr && cy < y + tinggi + cr;
+      let nilai = i * 0.1;
+      if (Math.abs(x - kx) + Math.abs(y - ky) > 2) nilai += menutup(p.x, p.y, r) ? 50 : 0.5;
+      nilai += berbunga.filter((b) => menutup(b.x, b.y, b.r)).length;
+      if (kolom) {
+        const lebarTutup = Math.min(x + lebar, kolom.right) - Math.max(x, kolom.left);
+        const tinggiTutup = Math.min(y + tinggi, kolom.bottom) - Math.max(y, kolom.top);
+        nilai += (Math.max(0, lebarTutup) * Math.max(0, tinggiTutup)) / 9000;
+      }
+      return { x, y, nilai };
     });
+    return pilihan.reduce((a, b) => (b.nilai < a.nilai ? b : a));
+  }
 
-    note.replaceChildren();
-    if (!selectedDocId) {
-      note.hidden = true;
+  $('#kartu-tutup').addEventListener('click', () => pilih(null));
+
+  document.addEventListener('pointermove', (e) => {
+    if (!adaHutan() || e.pointerType === 'touch') return;
+    if (e.target.closest('.isi, .kartu')) {
+      hutan.gerakKursor();
+      if (dariPohon) sorotkan(null);
       return;
     }
-
-    const entry = presence.get(selectedDocId);
-    const bmTotal = rows.filter(r => r.method === 'BM25').length;
-    const summaryParts = METHODS.map(m => {
-      const rank = entry[m];
-      if (rank !== null) return `${m} #${rank}`;
-      return m === 'BM25' && bmTotal === 0 ? 'BM25 kosong' : `${m} di luar Top ${resultLimit}`;
-    });
-
-    note.hidden = false;
-    note.classList.add('is-active');
-    note.append(
-      el('span', {}, `${selectedDocId} — ${summaryParts.join(' · ')}`),
-      (() => {
-        const b = el('button', { type: 'button', class: 'compare-note-clear' }, 'Hapus sorotan');
-        b.addEventListener('click', () => {
-          selectedDocId = null;
-          updateCompareHighlight();
-        });
-        return b;
-      })()
-    );
-  }
-
-  function renderResults() {
-    syncToolbar();
-    $('#desc').textContent = `Top ${resultLimit} · ${METHOD_DESC[activeMethod]}`;
-
-    const list = $('#list');
-    const isCompare = activeMethod === 'Bandingkan';
-    list.className = 'results-list' + (isCompare ? ' multi' : '');
-    list.replaceChildren();
-
-    const presence = computePresence(rows, resultLimit);
-    const visibleMethods = isCompare ? METHODS : [activeMethod];
-
-    visibleMethods.forEach((m, colIdx) => {
-      const col = el('div', { class: 'method-col', dataset: { method: m } });
-      if (isCompare) {
-        const title = el('h3', { class: 'col-title', style: `--col:${colIdx + 1}` }, m);
-        col.append(title);
-      }
-
-      const matches = rows
-        .filter(r => r.method === m && Number(r.rank) <= resultLimit)
-        .sort((a, b) => Number(a.rank) - Number(b.rank));
-
-      if (!matches.length) {
-        col.append(el('div', { class: 'empty-state', style: `--col:${colIdx + 1}` }, 'Tidak ada kata yang cocok pada metode ini.'));
-      } else {
-        matches.forEach((r, idx) => {
-          const rank = Number(r.rank);
-          const delay = Math.min(idx * 36, 180);
-          const attrs = {
-            class: 'result-card',
-            dataset: { docId: r.doc_id },
-            style: `--delay:${delay}ms;--col:${colIdx + 1};--rank:${rank}`
-          };
-          if (isCompare) {
-            attrs.tabindex = '0';
-            attrs.role = 'button';
-            attrs['aria-pressed'] = String(selectedDocId === r.doc_id);
-          }
-
-          const card = el('article', attrs);
-
-          const meta = el('div', { class: 'card-meta' });
-          meta.append(
-            el('span', { class: 'card-rank' }, `#${rank}`),
-            el('span', {}, r.doc_id),
-            el('span', {}, fmtScore(r.score))
-          );
-
-          const p = presence.get(r.doc_id);
-          if (p) {
-            const others = METHODS.filter(other => other !== r.method && p[other] !== null);
-            if (others.length === 2) {
-              meta.append(el('span', { class: 'card-overlap' }, '3 metode'));
-            } else if (others.length === 1) {
-              meta.append(el('span', { class: 'card-overlap' }, `+${others[0]} #${p[others[0]]}`));
-            }
-          }
-
-          card.append(meta, el('h3', { class: 'card-title' }, r.title));
-
-          const snip = String(r.snippet || '').trim().replace(/[.…]+$/, '');
-          if (snip) card.append(el('p', { class: 'card-snippet' }, snip + '…'));
-
-          if (GREENERS_RE.test(String(r.url || ''))) {
-            const foot = el('div', { class: 'card-foot' });
-            const link = el('a', {
-              class: 'card-link',
-              href: r.url,
-              target: '_blank',
-              rel: 'noopener noreferrer'
-            });
-            link.append(el('span', {}, 'Baca di Greeners'), arrowSvg(14));
-            link.addEventListener('click', e => e.stopPropagation());
-            foot.append(link);
-            card.append(foot);
-          }
-
-          if (isCompare) {
-            const toggleSel = () => {
-              selectedDocId = selectedDocId === r.doc_id ? null : r.doc_id;
-              updateCompareHighlight();
-            };
-            card.addEventListener('click', toggleSel);
-            card.addEventListener('keydown', e => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                toggleSel();
-              }
-            });
-          }
-
-          col.append(card);
-        });
-      }
-
-      list.append(col);
-    });
-
-    updateCompareHighlight();
-  }
-
-  // ========================================================================
-  // SEARCH REQUEST (STALE-RESPONSE GUARD + ABORTCONTROLLER)
-  // ========================================================================
-  const qInput = $('#q');
-  const clearBtn = $('#clear-q');
-
-  function syncClearBtn() {
-    clearBtn.hidden = !qInput.value.length;
-  }
-
-  qInput.addEventListener('input', syncClearBtn);
-  clearBtn.addEventListener('click', () => {
-    qInput.value = '';
-    syncClearBtn();
-    setStatus('');
-    qInput.focus();
+    const p = hutan.kena(e.clientX, e.clientY);
+    hutan.gerakKursor(e.clientX, e.clientY);
+    sorotkan(p ? p.id : null, p ? 'pohon' : null);
   });
 
-  async function go(rawQuery, preferredMethod = null) {
-    const q = String(rawQuery || '').trim();
-    setPopover(false, false);
-    qInput.value = q;
-    syncClearBtn();
+  document.documentElement.addEventListener('pointerleave', () => {
+    if (!adaHutan()) return;
+    hutan.gerakKursor();
+    if (dariPohon) sorotkan(null);
+  });
 
-    if (!q) {
-      setLoading(false);
-      setStatus('Masukkan 1–240 karakter untuk mencari.', true);
-      qInput.focus();
-      return;
+  document.addEventListener('click', (e) => {
+    if (!adaHutan() || e.target.closest('.isi, .kartu')) return;
+    const p = hutan.kena(e.clientX, e.clientY);
+    pilih(p ? p.id : null);
+    if (!p) bukaSaran(false);
+  });
+
+  // Di HP kartu menutupi daftar, jadi ditutup begitu halaman digulir.
+  addEventListener('scroll', () => { if (sempit.matches && terpilih) pilih(null); }, { passive: true });
+
+  /* ---------- hutan dengan keyboard ---------- */
+
+  const ARAH = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+
+  /** Pohon terdekat ke arah itu. Yang menyimpang dari garis lurus dihitung lebih jauh. */
+  function pohonKeArah(dari, [ax, ay]) {
+    let terbaik = null;
+    let terdekat = Infinity;
+    for (const p of hutan.pohon) {
+      if (p.id === dari.id || p.x < 8 || p.y < 8 || p.x > innerWidth - 8 || p.y > innerHeight - 8) continue;
+      const dx = p.x - dari.x;
+      const dy = p.y - dari.y;
+      const maju = dx * ax + dy * ay;
+      const jarak = maju + (Math.abs(dx * ay) + Math.abs(dy * ax)) * 2.2;
+      if (maju >= 4 && jarak < terdekat) {
+        terdekat = jarak;
+        terbaik = p;
+      }
     }
-
-    if (q.length > 240) {
-      setLoading(false);
-      setStatus('Kueri maksimal 240 karakter.', true);
-      qInput.focus();
-      return;
-    }
-
-    if (activeController) activeController.abort();
-    activeController = new AbortController();
-    const mySeq = ++requestSeq;
-
-    setLoading(true);
-
-    try {
-      const res = await fetch('/find?q=' + encodeURIComponent(q), {
-        signal: activeController.signal
-      });
-      const data = await res.json();
-      if (mySeq !== requestSeq) return;
-      setLoading(false);
-
-      if (data && !Array.isArray(data) && data.error) {
-        setStatus(data.error, true);
-        return;
-      }
-
-      if (!Array.isArray(data) || !data.length) {
-        setStatus(
-          info && !info.live
-            ? 'Mode arsip hanya memuat 10 kueri uji. Pilih Contoh pencarian atau jalankan mode langsung.'
-            : 'Tidak ditemukan artikel yang cocok.',
-          true
-        );
-        return;
-      }
-
-      rows = data;
-      selectedDocId = null;
-      if (preferredMethod) activeMethod = preferredMethod;
-      else activeMethod = 'Semantic';
-
-      const topic = $('#topic');
-      topic.textContent = q;
-      setStatus('');
-
-      const section = $('#hasil');
-      section.hidden = false;
-      renderResults();
-
-      section.scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth', block: 'start' });
-      topic.focus({ preventScroll: true });
-    } catch (err) {
-      if (err && err.name === 'AbortError') return;
-      if (mySeq !== requestSeq) return;
-      setLoading(false);
-      setStatus('Pencarian gagal. Periksa apakah server lokal masih berjalan.', true);
-    }
+    return terbaik;
   }
 
-  $('#search-form').addEventListener('submit', e => {
-    e.preventDefault();
-    go(qInput.value);
-  });
+  function tunjukPohon(p) {
+    if (!p) return;
+    if (terpilih) pilih(null);
+    sorotkan(p.id, 'pohon');
+    const a = artikel.get(p.id);
+    $('#suara').textContent = `${a.judul}. ${keterangan(a)}`;
+  }
 
-  $('#back-search').addEventListener('click', () => {
-    $('#awal').scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth' });
-    qInput.focus({ preventScroll: true });
-    qInput.select();
-  });
+  const kanvasHutan = $('#hutan');
 
-  // Tab clicks & keyboard arrows (no DOM destruction -> focus preserved!)
-  const tabBtns = $$('#tabs .tab-btn');
-  tabBtns.forEach((btn, idx) => {
-    btn.addEventListener('click', () => {
-      activeMethod = btn.dataset.method;
-      if (activeMethod !== 'Bandingkan') selectedDocId = null;
-      renderResults();
-      btn.focus();
-    });
-
-    btn.addEventListener('keydown', e => {
-      let next = null;
-      if (e.key === 'ArrowRight') next = (idx + 1) % tabBtns.length;
-      else if (e.key === 'ArrowLeft') next = (idx - 1 + tabBtns.length) % tabBtns.length;
-      else if (e.key === 'Home') next = 0;
-      else if (e.key === 'End') next = tabBtns.length - 1;
-      if (next !== null) {
-        e.preventDefault();
-        activeMethod = tabBtns[next].dataset.method;
-        if (activeMethod !== 'Bandingkan') selectedDocId = null;
-        renderResults();
-        tabBtns[next].focus();
-      }
-    });
-  });
-
-  // Top 5 / Top 10 toggle (uses cached rows, zero re-fetch)
-  $$('.limit-toggle .limit-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const next = Number(btn.dataset.count);
-      if (next === resultLimit) return;
-      resultLimit = next;
-      renderResults();
-      btn.focus();
-    });
-  });
-
-  // Global keyboard shortcuts
-  document.addEventListener('keydown', e => {
-    const anyDialog = dialogHow.open || dialogEval.open;
-    const tag = document.activeElement?.tagName;
-    const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || document.activeElement?.isContentEditable;
-
-    if (e.key === '/' && !anyDialog && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
+  kanvasHutan.addEventListener('keydown', (e) => {
+    if (!hutan) return;
+    const id = terpilih || tersorot;
+    if (ARAH[e.key]) {
       e.preventDefault();
-      $('#awal').scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth' });
-      qInput.focus({ preventScroll: true });
-      if (qInput.value) qInput.select();
-    } else if (e.key === 'Escape' && !anyDialog) {
-      if (!suggestPop.hidden) {
-        setPopover(false, true);
-      } else if (selectedDocId) {
-        selectedDocId = null;
-        updateCompareHighlight();
-      }
+      const dari = id ? { id, ...hutan.posisi(id) } : { x: innerWidth / 2, y: 0 };
+      tunjukPohon(pohonKeArah(dari, ARAH[e.key]));
+    } else if (e.key === 'Enter' && id) {
+      pilih(id);
+      $('#kartu-tautan').focus();
     }
   });
 
-  // ========================================================================
-  // DARK SHOWCASE: SATU TOPIK. TIGA PERINGKAT. (SAMPAH PLASTIK TOP-3)
-  // ========================================================================
-  $('#try').addEventListener('click', () => go('sampah plastik', 'Bandingkan'));
+  kanvasHutan.addEventListener('focus', () => {
+    if (hutan && kanvasHutan.matches(':focus-visible') && !tersorot) tunjukPohon(pohonKeArah({ x: innerWidth / 2, y: 0 }, ARAH.ArrowDown));
+  });
+  kanvasHutan.addEventListener('blur', () => { if (dariPohon) sorotkan(null); });
 
-  async function loadSampleShowcase() {
-    const sample = $('#sample');
-    try {
-      const res = await fetch('/find?q=' + encodeURIComponent('sampah plastik'));
-      const data = await res.json();
-      if (!Array.isArray(data) || !data.length) throw new Error('empty');
-
-      sample.replaceChildren();
-      METHODS.forEach(m => {
-        const col = el('div', { class: 'sample-col lift-item' });
-        col.append(el('h3', { class: 'sample-col-head' }, m));
-
-        const top3 = data
-          .filter(r => r.method === m)
-          .sort((a, b) => Number(a.rank) - Number(b.rank))
-          .slice(0, 3);
-
-        top3.forEach(r => {
-          const rowBtn = el('button', { type: 'button', class: 'sample-row' });
-          rowBtn.append(
-            el('span', { class: 'sample-rank' }, '0' + Number(r.rank)),
-            el('span', {}, r.title)
-          );
-          rowBtn.addEventListener('click', () => go('sampah plastik', 'Bandingkan'));
-          col.append(rowBtn);
-        });
-
-        sample.append(col);
-      });
-
-      initLiftFallback();
-    } catch {
-      sample.replaceChildren(el('p', {}, 'Contoh perbandingan belum dapat dimuat dari server lokal.'));
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !hutan) return;
+    if (terpilih) {
+      const id = terpilih;
+      const lewatKeyboard = kartu.contains(document.activeElement) || document.activeElement === kanvasHutan;
+      pilih(null);
+      if (lewatKeyboard) { // kembali ke pohon yang tadi
+        sorotkan(id, 'pohon');
+        kanvasHutan.focus();
+      }
+    } else if (!$('#arti').hidden) {
+      $('#buka-arti').click();
+    } else if (!saran.hidden) {
+      bukaSaran(false);
     }
+  });
+
+  /* ---------- beranda ---------- */
+
+  const topik = $('#topik');
+  const saran = $('#saran');
+  const beranda = { intip: null, dibuka: 0 };
+
+  const pesan = (teks) => { $('#pesan').textContent = teks; };
+
+  function isiSaran() {
+    saran.replaceChildren(...peta.kueri.map((q) => {
+      const intip = () => {
+        // Abaikan sesaat setelah daftar terbuka: kursor bisa kebetulan ada di atas salah satu saran.
+        if (beranda.intip === q || Date.now() - beranda.dibuka < 500) return;
+        beranda.intip = q;
+        mekarkan();
+      };
+      const lepas = () => {
+        beranda.intip = null;
+        mekarkan();
+      };
+      return el('li', {}, el('button', {
+        type: 'button',
+        onclick: () => buka({ halaman: 'hasil', kueri: q.teks }),
+        onpointermove: intip, onfocus: intip, onpointerleave: lepas, onblur: lepas,
+      }, q.teks));
+    }));
   }
 
-  // ========================================================================
-  // INITIALIZE FROM /info
-  // ========================================================================
-  async function init() {
-    try {
-      const res = await fetch('/info');
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      info = await res.json();
-
-      const modeEl = $('#mode');
-      modeEl.textContent = info.live ? 'Langsung' : 'Arsip 10 kueri';
-      modeEl.classList.toggle('is-live', Boolean(info.live));
-
-      // Populate 10-query popover
-      suggestPop.replaceChildren();
-      info.queries.forEach(item => {
-        const btn = el('button', {
-          type: 'button',
-          role: 'option',
-          class: 'suggest-item'
-        });
-        btn.append(
-          el('span', {}, item.query),
-          el('span', { class: 'suggest-qid' }, item.query_id)
-        );
-        btn.addEventListener('click', () => go(item.query));
-        suggestPop.append(btn);
-      });
-
-      renderEval();
-      loadSampleShowcase();
-    } catch {
-      $('#mode').textContent = 'Server tidak aktif';
-      setStatus('Buka melalui server lokal http://127.0.0.1:8765.', true);
-    }
+  /** Saran yang tampil mengikuti ketikan. Di mode arsip selalu ada pilihan, karena hanya itu yang bisa dibuka. */
+  function saringSaran(semua) {
+    const kata = topik.value.toLowerCase().split(/\s+/).filter(Boolean);
+    const cocok = peta.kueri.map((q) => kata.every((k) => q.teks.includes(k)));
+    const ada = cocok.includes(true);
+    [...saran.children].forEach((li, i) => { li.hidden = !semua && (ada ? !cocok[i] : langsung); });
   }
 
-  init();
+  function bukaSaran(ya, semua = false) {
+    if (ya && saran.hidden) beranda.dibuka = Date.now();
+    if (ya) saringSaran(semua);
+    saran.hidden = !ya;
+    $('.beranda').classList.toggle('terbuka', ya);
+  }
+
+  topik.addEventListener('focus', () => peta && bukaSaran(true));
+  topik.addEventListener('input', () => {
+    if (!peta) return;
+    const jumlah = topik.value.trim().length >= 3 ? cocokJudul(topik.value).length : -1;
+    pesan(jumlah < 0 ? '' : jumlah ? `${jumlah} judul memuat kata ini` : 'Tidak ada judul yang memuat kata ini');
+    beranda.intip = null;
+    bukaSaran(true);
+    mekarkan();
+  });
+
+  $('#cari').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!peta) return;
+    const teks = rapikan(topik.value);
+    if (!teks) {
+      pesan('Ketik topik dulu, atau pilih salah satu kueri uji.');
+      bukaSaran(true);
+      topik.focus();
+      return;
+    }
+    if (langsung) pesan('Mencari…');
+    const lama = setTimeout(() => {
+      pesan(penjawab.lama);
+      if (penjawab.arsipDulu) bukaSaran(true, true); // contohnya bisa dibuka sambil menunggu
+    }, 2500);
+    try {
+      const jawaban = await cari(teks);
+      buka({ halaman: 'hasil', kueri: jawaban.teks });
+    } catch (galat) {
+      if (galat.name === 'AbortError') return;
+      pesan(galat.message);
+      bukaSaran(true, penjawab.arsipDulu);
+    } finally {
+      clearTimeout(lama);
+    }
+  });
+
+  $('#buka-arti').addEventListener('click', (e) => {
+    const ya = $('#arti').hidden;
+    $('#arti').hidden = !ya;
+    $('#papan').classList.toggle('buka', ya);
+    e.target.setAttribute('aria-expanded', ya);
+    e.target.textContent = ya ? 'Tutup' : 'Cara membaca hutan ini';
+  });
+
+  function tampilkanBeranda() {
+    topik.value = '';
+    pesan('');
+    beranda.intip = null;
+    bukaSaran(false);
+  }
+
+  // Rumpang mengikuti ukuran isinya: saat saran terbuka, pohon di sekelilingnya menyingkir.
+  let tinggiRumpang = 0;
+  new ResizeObserver(([{ target }]) => {
+    if (keadaan.halaman !== 'beranda' || Math.abs(target.offsetHeight - tinggiRumpang) < 6) return;
+    tinggiRumpang = target.offsetHeight;
+    tataHutan(true);
+  }).observe($('#rumpang'));
+
+  /** Penghitung artikel selama hutan tumbuh, mengikuti tanggal terbitnya. */
+  function hitungTumbuh(lama) {
+    const teks = $('#hitungan');
+    const akhir = teks.textContent;
+    const urut = peta.artikel.map((a) => a.tanggal).sort();
+    let awal = 0;
+    requestAnimationFrame(function langkah(t) {
+      awal ||= t;
+      const n = Math.max(1, Math.round(Math.min(1, (t - awal) / lama) * urut.length));
+      teks.textContent = n < urut.length ? `${bulan(urut[n - 1])}: ${n} artikel` : akhir;
+      if (n < urut.length) requestAnimationFrame(langkah);
+    });
+  }
+
+  /* ---------- hasil pencarian ---------- */
+
+  const daftar = $('#daftar');
+
+  function judulArtikel(a, kelas) {
+    if (!TAUTAN_AMAN.test(a.url)) return el('span', { class: kelas }, a.judul);
+    return el('a', { class: kelas, href: a.url, target: '_blank', rel: 'noopener noreferrer' }, a.judul);
+  }
+
+  function barisHasil(x, i) {
+    const a = artikel.get(x.id);
+    const jejak = el('div', { class: 'jejak' });
+    if (x.cocok) {
+      const kata = kueriUji(data.teks).kata.map((k) => (k.akar.some((t) => x.cocok.includes(t))
+        ? el('b', {}, k.teks)
+        : el('s', {}, el('span', { class: 'sr' }, 'tidak ada: '), k.teks)));
+      jejak.append(el('span', { class: 'kata' }, 'Kata yang ada:', ...kata));
+    }
+    for (const m of NAMA_METODE) {
+      if (m === keadaan.metode) continue;
+      const n = posisi(m, x.id);
+      jejak.append(el('span', {}, bunga(m, 19, { kosong: !n }), n ? `${m} nomor ${n}` : `Tidak masuk 10 besar ${m}`));
+    }
+    return el('li', {
+      class: 'baris', 'data-id': x.id,
+      onpointerenter: () => sorotkan(x.id), onpointerleave: () => sorotkan(null),
+      onfocusin: () => sorotkan(x.id), onfocusout: () => sorotkan(null),
+    },
+    el('span', { class: `merek nomor${i > 8 ? ' dua' : ''}`, 'aria-hidden': 'true' }, String(i + 1)),
+    el('div', {},
+      judulArtikel(a, 'baris-judul'),
+      el('p', { class: 'meta' }, keterangan(a)),
+      el('p', { class: 'cuplikan' }, a.cuplikan),
+      jejak));
+  }
+
+  function isiHasil() {
+    const { metode, jumlah } = keadaan;
+    const isi = data.hasil[metode].slice(0, jumlah);
+    $$('#metode button').forEach((b) => {
+      const ya = b.dataset.metode === metode;
+      b.setAttribute('aria-selected', ya);
+      b.tabIndex = ya ? 0 : -1;
+      if (ya) $('#panel').setAttribute('aria-labelledby', b.id);
+    });
+    aturJumlah($('.hasil'));
+    $('#jelas').textContent = METODE[metode].jelas;
+    $('#ket-peta').textContent = `Pohon yang berbunga adalah hasil ${metode}. Pohon yang berdekatan topiknya mirip.`;
+    daftar.replaceChildren(...(isi.length
+      ? isi.map(barisHasil)
+      : [el('li', { class: 'tidak-ada' }, 'Tidak ada artikel yang memuat kata di kueri ini. Coba metode Semantic.')]));
+  }
+
+  /** Menandai tombol 5 atau 10 teratas yang aktif di satu halaman. */
+  function aturJumlah(bagian) {
+    $$('[data-jumlah]', bagian).forEach((b) => b.setAttribute('aria-pressed', Number(b.dataset.jumlah) === keadaan.jumlah));
+  }
+
+  function tampilkanHasil() {
+    $('#kueri').textContent = data.teks;
+    isiHasil();
+  }
+
+  /** Mengganti metode atau jumlah hasil. Artikel yang tetap ada meluncur ke urutan barunya. */
+  function gantiHasil(ubahan) {
+    pilih(null);
+    const lama = new Map($$('.baris').map((n) => [n.dataset.id, n.getBoundingClientRect().top]));
+    Object.assign(keadaan, ubahan);
+    history.replaceState(null, '', alamat(keadaan));
+    isiHasil();
+    mekarkan();
+    if (tenang.matches) return;
+    $$('.baris').forEach((n, i) => {
+      const geser = lama.has(n.dataset.id) ? lama.get(n.dataset.id) - n.getBoundingClientRect().top : null;
+      const gerak = { duration: 520, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' };
+      if (geser === null) {
+        n.animate([{ opacity: 0, transform: 'translateX(-26px)' }, { opacity: 1, transform: 'none' }], { ...gerak, delay: 60 + i * 40 });
+      } else if (Math.abs(geser) > 1) {
+        n.animate([{ transform: `translateY(${geser}px)` }, { transform: 'none' }], gerak);
+      }
+    });
+  }
+
+  $('#metode').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (b && b.dataset.metode !== keadaan.metode) gantiHasil({ metode: b.dataset.metode });
+  });
+
+  $('#metode').addEventListener('keydown', (e) => {
+    const i = NAMA_METODE.indexOf(keadaan.metode);
+    const ke = { ArrowRight: i + 1, ArrowLeft: i + 2, Home: 0, End: 2 }[e.key];
+    if (ke === undefined) return;
+    e.preventDefault();
+    gantiHasil({ metode: NAMA_METODE[ke % 3] });
+    $('#metode [aria-selected="true"]').focus();
+  });
+
+  $('.hasil .jumlah').addEventListener('click', (e) => {
+    const jumlah = Number(e.target.dataset.jumlah);
+    if (jumlah && jumlah !== keadaan.jumlah) gantiHasil({ jumlah });
+  });
+
+  $('#ganti-topik').addEventListener('click', () => {
+    buka({ halaman: 'beranda' });
+    topik.focus();
+  });
+
+  /* ---------- alamat halaman: #/hasil?q=sampah+plastik&metode=BM25 ---------- */
+
+  // punyaKueri: kuerinya ikut di alamat. butuhHasil: tampil setelah pencarian selesai.
+  // ukurUlang (opsional): dipanggil setelah ukuran jendela berubah.
+  // halaman.js menambahkan Bandingkan, Evaluasi, dan Cara kerja ke daftar ini.
+  const HALAMAN = {
+    beranda: { judul: () => 'Rimbun', tampil: tampilkanBeranda },
+    hasil: { judul: () => `${data.teks} | Rimbun`, punyaKueri: true, butuhHasil: true, tampil: tampilkanHasil },
+  };
+
+  function alamat({ halaman, kueri, metode, jumlah }) {
+    if (halaman === 'beranda') return '#/';
+    const p = new URLSearchParams();
+    if (HALAMAN[halaman].punyaKueri) p.set('q', kueri);
+    if (halaman === 'hasil') p.set('metode', metode);
+    if (HALAMAN[halaman].butuhHasil && jumlah === 10) p.set('jumlah', 10);
+    return `#/${halaman}${p.size ? `?${p}` : ''}`;
+  }
+
+  function bacaAlamat() {
+    const [halaman, isi] = location.hash.replace(/^#\/?/, '').split('?');
+    const p = new URLSearchParams(isi);
+    return {
+      halaman: HALAMAN[halaman] ? halaman : 'beranda',
+      kueri: rapikan(p.get('q') || '') || keadaan.kueri || KUERI_AWAL,
+      metode: METODE[p.get('metode')] ? p.get('metode') : keadaan.metode,
+      jumlah: p.has('q') ? (p.get('jumlah') === '10' ? 10 : 5) : keadaan.jumlah,
+    };
+  }
+
+  /** ganti: true memperbarui alamat tanpa menambah riwayat tombol kembali. */
+  function buka(ubahan, { ganti = false } = {}) {
+    const tujuan = alamat({ ...keadaan, ...ubahan });
+    if (ganti) history.replaceState(null, '', tujuan);
+    else history.pushState(null, '', tujuan);
+    tampilkan();
+  }
+
+  let urutan = 0;
+
+  async function tampilkan({ pertama = false } = {}) {
+    batalkan();
+    const tujuan = bacaAlamat();
+    const ini = ++urutan;
+    let galatCari = '';
+    if (HALAMAN[tujuan.halaman].butuhHasil) {
+      try {
+        const jawaban = await cari(tujuan.kueri);
+        if (ini !== urutan) return; // sudah pindah halaman lagi selagi menunggu
+        data = jawaban;
+      } catch (galat) {
+        if (ini !== urutan || galat.name === 'AbortError') return;
+        galatCari = galat.message;
+        history.replaceState(null, '', '#/');
+        tujuan.halaman = 'beranda';
+      }
+    }
+
+    const pindah = tujuan.halaman !== keadaan.halaman;
+    Object.assign(keadaan, tujuan);
+    if (terpilih || tersorot) pilih(null);
+    document.body.dataset.halaman = tujuan.halaman;
+    $$('[data-bagian]').forEach((n) => { n.hidden = n.dataset.bagian !== tujuan.halaman; });
+    $('.kepala').hidden = tujuan.halaman === 'beranda';
+    $$('[data-ke]').forEach((n) => {
+      const ke = n.dataset.ke;
+      if (ke === tujuan.halaman) n.setAttribute('aria-current', 'page');
+      else n.removeAttribute('aria-current');
+      if (ke !== 'hasil') n.href = alamat({ ...keadaan, halaman: ke });
+    });
+    HALAMAN[tujuan.halaman].tampil();
+    document.title = HALAMAN[tujuan.halaman].judul();
+
+    if (galatCari) {
+      topik.value = tujuan.kueri;
+      pesan(galatCari);
+      bukaSaran(true, penjawab.arsipDulu);
+    }
+    if (pindah && !pertama) {
+      scrollTo(0, 0);
+      const judul = $(`[data-bagian="${tujuan.halaman}"] h1[tabindex]`);
+      if (judul) judul.focus({ preventScroll: true });
+    }
+    tinggiRumpang = $('#rumpang').offsetHeight;
+    if (pindah) tataHutan(!pertama);
+    mekarkan();
+  }
+
+  addEventListener('hashchange', () => tampilkan());
+
+  /* ---------- mulai ---------- */
+
+  function sesuaikan() {
+    topik.placeholder = innerWidth < 480 ? 'Misalnya sampah plastik' : 'Ketik topik, misalnya sampah plastik';
+    if (!hutan) return;
+    // Bilah alamat di HP mengecil saat digulir. Hutannya tidak perlu ditata ulang karena itu.
+    const bilah = sempit.matches && innerWidth === hutan.lebar && Math.abs(innerHeight - hutan.tinggi) < 160;
+    if (bilah && keadaan.halaman === 'hasil') return;
+    hutan.ukur(innerWidth, innerHeight);
+    tataHutan(false);
+    const { ukurUlang } = HALAMAN[keadaan.halaman];
+    if (ukurUlang) ukurUlang();
+  }
+
+  let tunggu = 0;
+  addEventListener('resize', () => {
+    clearTimeout(tunggu);
+    tunggu = setTimeout(sesuaikan, 120); // sekali saja setelah jendela berhenti berubah
+  });
+  sesuaikan();
+
+  tenang.addEventListener('change', () => hutan && hutan.aturTenang(tenang.matches));
+
+  // Sesekali angin lewat selama kursor ada di halaman.
+  setInterval(() => {
+    if (adaHutan() && !document.hidden && document.documentElement.matches(':hover')) hutan.hembuskan();
+  }, 6500);
+
+  async function mulai() {
+    try {
+      [peta, langsung] = await Promise.all([muat('peta.json'), penjawab.siap()]);
+    } catch {
+      pesan('Data tidak termuat. Jalankan "python server.py --open", lalu buka http://127.0.0.1:8765.');
+      return;
+    }
+    artikel = new Map(peta.artikel.map((a) => [a.id, a]));
+    await Promise.race([document.fonts.ready, new Promise((lanjut) => setTimeout(lanjut, 1500))]);
+
+    $$('[data-contoh]').forEach((k) => Kanopi.contoh(k, JSON.parse(k.dataset.contoh)));
+    isiSaran();
+    hutan = new Kanopi($('#hutan'), peta.artikel, { tenang: tenang.matches });
+    hutan.ukur(innerWidth, innerHeight);
+    await tampilkan({ pertama: true });
+
+    const lama = keadaan.halaman === 'beranda' && !tenang.matches ? 2100 : 0;
+    hutan.tumbuh(lama);
+    if (lama) hitungTumbuh(lama);
+  }
+
+  // Dipakai halaman.js untuk menambah halaman lain.
+  window.Rimbun = {
+    $, $$, el, bunga, HALAMAN, METODE, NAMA_METODE, KUERI_AWAL, TAUTAN_AMAN, keadaan,
+    alamat, aturJumlah, buka, judulArtikel, kueriUji, posisi, sempit,
+    get data() { return data; },
+    get peta() { return peta; },
+    artikel: (id) => artikel.get(id),
+  };
+
+  document.addEventListener('DOMContentLoaded', mulai);
 })();

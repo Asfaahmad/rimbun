@@ -1,0 +1,10 @@
+# Dipasang oleh Streamlit Community Cloud, Python 3.12.
+# Versinya sama dengan requirements.txt dan scripts/MULAI.bat. Torch-nya versi CPU supaya ringan.
+--extra-index-url https://download.pytorch.org/whl/cpu
+streamlit==1.69.0
+torch==2.8.0
+sentence-transformers==5.2.0
+transformers==4.57.3
+Sastrawi==1.0.1
+pandas==2.2.3
+numpy>=1.26,<3
