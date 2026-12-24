@@ -76,6 +76,15 @@ class WebTest(unittest.TestCase):
         for nama, isi in self.js.items():
             self.assertIsNone(re.search(r'\.(innerHTML|outerHTML)\b|insertAdjacentHTML|document\.write', isi), nama)
 
+    def test_paket_streamlit_sama_dengan_requirements(self):
+        def paket(nama):
+            baris = Path(nama).read_text(encoding='utf-8').splitlines()
+            return {b.strip() for b in baris if b.strip() and not b.startswith(('#', '-'))}
+        self.assertLessEqual(paket('requirements.txt'), paket('deploy/requirements.txt'))
+
+    def test_jembatan_streamlit_dimuat_lebih_dulu(self):
+        self.assertLess(self.html.index('streamlit.js'), self.html.index('app.js'))
+
     def test_server_menyajikan_web(self):
         with HTTPServer(('127.0.0.1', 0), Handler) as http:
             worker = threading.Thread(target=http.serve_forever, daemon=True)

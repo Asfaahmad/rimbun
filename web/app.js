@@ -3,7 +3,7 @@
  *
  * Mode arsip   : hasil sepuluh kueri uji dibaca dari peta.json, yang dibuat dari results/top10.csv.
  *                Tidak butuh server, jadi folder web/ bisa dipasang di hosting biasa.
- * Mode langsung: server.py --live menjawab kueri bebas lewat /find.
+ * Mode langsung: kueri bebas dijawab server.py --live lewat /find, atau Streamlit lewat streamlit.js.
  *
  * Teks dari luar selalu dipasang sebagai teks, tidak pernah sebagai HTML.
  */
@@ -32,7 +32,7 @@
   let artikel = null; // Map id -> artikel
   let hutan = null; // Kanopi
   let data = null; // hasil untuk kueri yang sedang dibuka
-  let langsung = false; // server.py dijalankan dengan --live
+  let langsung = false; // ada yang bisa menjawab kueri bebas
 
   /* ---------- bantuan ---------- */
 
@@ -79,9 +79,24 @@
     return jawaban.json();
   }
 
+  /** Yang menjawab kueri bebas. arsipDulu: sepuluh kueri uji tetap dijawab dari peta.json. */
+  const penjawab = window.RimbunStreamlit || {
+    arsipDulu: false,
+    lama: 'Masih mencari…',
+    putus: 'Server tidak menjawab. Pastikan server.py masih berjalan, lalu coba lagi.',
+    siap: () => muat('info').then((info) => Boolean(info.live)).catch(() => false),
+    cari: (teks, sinyal) => muat(`find?q=${encodeURIComponent(teks)}`, { signal: sinyal }),
+  };
+
   const kueriUji = (teks) => peta.kueri.find((q) => q.teks === teks.toLowerCase());
-  const simpanan = new Map(); // jawaban server yang sudah pernah diterima
+  const simpanan = new Map(); // jawaban yang sudah pernah diterima
   let pengirim = null;
+
+  /** Kueri yang belum dijawab dibatalkan begitu ada kueri lain atau halaman lain dibuka. */
+  function batalkan() {
+    if (pengirim) pengirim.abort();
+    pengirim = null;
+  }
 
   /**
    * Mengembalikan { teks, hasil: { BM25: [{ id, relevan, cocok }], Semantic: [], Hybrid: [] }, berlabel }.
@@ -89,21 +104,19 @@
    */
   async function cari(teks) {
     const uji = kueriUji(teks);
-    if (!langsung) {
-      if (uji) return { teks: uji.teks, hasil: uji.hasil, berlabel: true };
-      throw new Error('Mode arsip hanya memuat sepuluh kueri uji. Pilih salah satu.');
-    }
+    if (uji && (!langsung || penjawab.arsipDulu)) return { teks: uji.teks, hasil: uji.hasil, berlabel: true };
+    if (!langsung) throw new Error('Mode arsip hanya memuat sepuluh kueri uji. Pilih salah satu.');
     const kunci = teks.toLowerCase();
     if (simpanan.has(kunci)) return simpanan.get(kunci);
 
-    if (pengirim) pengirim.abort(); // hanya permintaan terakhir yang dipakai
+    batalkan();
     pengirim = new AbortController();
     let baris;
     try {
-      baris = await muat(`find?q=${encodeURIComponent(teks)}`, { signal: pengirim.signal });
+      baris = await penjawab.cari(teks, pengirim.signal);
     } catch (galat) {
       if (galat.name === 'AbortError') throw galat;
-      throw new Error('Server tidak menjawab. Pastikan server.py masih berjalan, lalu coba lagi.');
+      throw new Error(penjawab.putus);
     }
     if (baris.error) throw new Error(baris.error);
     if (!baris.length) throw new Error('Tidak ada artikel yang cocok. Coba kata lain.');
@@ -374,16 +387,16 @@
   }
 
   /** Saran yang tampil mengikuti ketikan. Di mode arsip selalu ada pilihan, karena hanya itu yang bisa dibuka. */
-  function saringSaran() {
+  function saringSaran(semua) {
     const kata = topik.value.toLowerCase().split(/\s+/).filter(Boolean);
     const cocok = peta.kueri.map((q) => kata.every((k) => q.teks.includes(k)));
     const ada = cocok.includes(true);
-    [...saran.children].forEach((li, i) => { li.hidden = ada ? !cocok[i] : langsung; });
+    [...saran.children].forEach((li, i) => { li.hidden = !semua && (ada ? !cocok[i] : langsung); });
   }
 
-  function bukaSaran(ya) {
+  function bukaSaran(ya, semua = false) {
     if (ya && saran.hidden) beranda.dibuka = Date.now();
-    if (ya) saringSaran();
+    if (ya) saringSaran(semua);
     saran.hidden = !ya;
     $('.beranda').classList.toggle('terbuka', ya);
   }
@@ -408,14 +421,20 @@
       topik.focus();
       return;
     }
+    if (langsung) pesan('Mencari…');
+    const lama = setTimeout(() => {
+      pesan(penjawab.lama);
+      if (penjawab.arsipDulu) bukaSaran(true, true); // contohnya bisa dibuka sambil menunggu
+    }, 2500);
     try {
-      if (langsung) pesan('Mencari…');
       const jawaban = await cari(teks);
       buka({ halaman: 'hasil', kueri: jawaban.teks });
     } catch (galat) {
       if (galat.name === 'AbortError') return;
       pesan(galat.message);
-      bukaSaran(true);
+      bukaSaran(true, penjawab.arsipDulu);
+    } finally {
+      clearTimeout(lama);
     }
   });
 
@@ -604,6 +623,7 @@
   let urutan = 0;
 
   async function tampilkan({ pertama = false } = {}) {
+    batalkan();
     const tujuan = bacaAlamat();
     const ini = ++urutan;
     let galatCari = '';
@@ -638,7 +658,7 @@
     if (galatCari) {
       topik.value = tujuan.kueri;
       pesan(galatCari);
-      bukaSaran(true);
+      bukaSaran(true, penjawab.arsipDulu);
     }
     if (pindah && !pertama) {
       scrollTo(0, 0);
@@ -682,9 +702,7 @@
 
   async function mulai() {
     try {
-      let info;
-      [peta, info] = await Promise.all([muat('peta.json'), muat('info').catch(() => null)]);
-      langsung = Boolean(info && info.live);
+      [peta, langsung] = await Promise.all([muat('peta.json'), penjawab.siap()]);
     } catch {
       pesan('Data tidak termuat. Jalankan "python server.py --open", lalu buka http://127.0.0.1:8765.');
       return;
