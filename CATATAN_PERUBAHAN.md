@@ -58,9 +58,9 @@ Siapa mengerjakan apa di repo Rimbun, yang terbaru di atas. Setiap perubahan dic
 | 19 | `a4cdc8c` | Catat penggantian huruf judul | `CATATAN_PERUBAHAN.md` |
 | 20 | `8a0fea8` | Ganti huruf judul ke Chango | `web/fonts/`, `web/style.css`, `web/index.html`, `docs/` |
 | 21 | `74c6cde` | Catat pilihan huruf Chango | `CATATAN_PERUBAHAN.md` |
-| 22 | menyusul | Hapus formulir peninjauan yang kosong | `results/review_template.csv`, `README.md` |
+| 22 | `4e746a5` | Hapus formulir peninjauan yang kosong | `results/review_template.csv`, `README.md` |
 
-Nomor 1 sampai 16 masuk lewat PR #3, sampai nomor 21 lewat PR #4. Kode commit terbaru diisi pada pembaruan berikutnya.
+Nomor 1 sampai 16 masuk lewat PR #3, nomor 18 sampai 21 lewat PR #4, dan nomor 22 lewat PR #5. Commit terakhir hanya memperbarui catatan ini.
 
 ### Yang tidak diubah
 
