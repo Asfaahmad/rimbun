@@ -556,13 +556,14 @@ a.baris-judul:hover { text-decoration: underline; text-decoration-thickness: 2px
     position: fixed;
     z-index: 4;
     right: 0;
-    bottom: 0;
+    bottom: var(--bawah, 0px);
     left: 0;
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     height: 58px;
     background: var(--tanah);
     border-top: 2px solid var(--hutan);
+    box-shadow: 0 var(--bawah, 0px) var(--tanah);
   }
 
   [data-halaman="beranda"] .menu-bawah { display: none; }
@@ -587,17 +588,17 @@ a.baris-judul:hover { text-decoration: underline; text-decoration-thickness: 2px
   .ke-mana { gap: 0 20px; margin-top: 8px; }
   .beranda.terbuka { place-items: start center; padding: 40px 0 30px; }
   .beranda.terbuka .papan { display: none; }
-  .papan { right: 16px; bottom: 16px; left: 16px; max-width: none; padding: 8px 14px; }
+  .papan { right: 16px; bottom: calc(16px + var(--bawah, 0px)); left: 16px; max-width: none; padding: 8px 14px; }
   .papan.buka { max-width: none; padding: 14px 16px 6px; }
 
-  .kartu { right: 16px; bottom: 16px; left: 16px; width: auto; }
-  [data-halaman="hasil"] .kartu { bottom: 72px; }
+  .kartu { right: 16px; bottom: calc(16px + var(--bawah, 0px)); left: 16px; width: auto; }
+  [data-halaman="hasil"] .kartu { bottom: calc(72px + var(--bawah, 0px)); }
 
   .hasil-isi {
     width: auto;
     min-height: 70vh;
     margin-top: min(32vh, 270px); /* ruang untuk peta hutan di atas daftar */
-    padding: 16px 20px 90px;
+    padding: 16px 20px calc(90px + var(--bawah, 0px));
     background: var(--tanah);
     border-top: 2px solid var(--hutan);
   }
@@ -615,7 +616,7 @@ a.baris-judul:hover { text-decoration: underline; text-decoration-thickness: 2px
   .nomor { font-size: 28px; }
   .nomor.dua { font-size: 20px; }
 
-  .lembar { padding: 16px 20px 110px; }
+  .lembar { padding: 16px 20px calc(110px + var(--bawah, 0px)); }
   .lembar-atas { display: block; }
   .judul-besar { font-size: min(38px, 10.6vw); }
   .pilih-kueri { margin-top: 14px; }
@@ -663,6 +664,16 @@ a.baris-judul:hover { text-decoration: underline; text-decoration-thickness: 2px
   .bukti-baris, #bukti-makna .bukti-baris { grid-template-columns: minmax(0, 1fr) 88px 52px; gap: 10px; }
   .bukti-baris small { max-width: 24ch; }
   .hitung { grid-template-columns: 1fr auto auto; gap: 8px 14px; font-size: 16px; }
+}
+
+/* Di Streamlit Cloud, pojok kanan bawah layar dipakai tombol Streamlit setinggi 44 px. */
+
+@media (max-width: 499px) {
+  .di-streamlit { --bawah: 44px; }
+}
+
+@media (min-width: 500px) and (max-width: 860px) {
+  .di-streamlit .menu-bawah { padding-right: 160px; }
 }
 
 /* HP yang dipegang mendatar. Lebar minimalnya supaya tidak aktif saat keyboard terbuka di HP tegak. */

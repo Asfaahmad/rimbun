@@ -9,6 +9,7 @@
   'use strict';
 
   if (!new URLSearchParams(location.search).has('streamlitUrl')) return;
+  document.documentElement.classList.add('di-streamlit'); // memberi ruang untuk tombol Streamlit, lihat style.css
 
   const kirim = (type, isi) => parent.postMessage({ isStreamlitMessage: true, type, ...isi }, '*');
   const awal = Date.now(); // nomor permintaan tidak boleh berulang setelah halaman dimuat ulang
