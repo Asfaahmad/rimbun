@@ -69,7 +69,7 @@ Koneksi internet diperlukan untuk memasang dependensi dan mengunduh [model MiniL
 | [data](data/) | Artikel dan matriks 350 × 384 |
 | [notebooks](notebooks/) | Notebook Colab dengan keluaran eksperimen |
 | [evaluation](evaluation/) | Kueri dan kriteria relevansi untuk 3.500 pasangan |
-| [results](results/) | Peringkat, label, metrik, konfigurasi, dan formulir peninjauan |
+| [results](results/) | Peringkat, label, metrik, dan konfigurasi |
 | [scripts](scripts/) | Peluncur Windows dan pembuat peta hutan |
 | [tests](tests/) | Pemeriksaan arsip, tampilan, dan pencarian langsung |
 | [docs](docs/) | Gambar tampilan untuk README |
