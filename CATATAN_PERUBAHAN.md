@@ -18,6 +18,7 @@ Siapa mengerjakan apa di repo Rimbun, yang terbaru di atas. Setiap perubahan dic
 | 6 | 24 Des 2026 | Memeriksa hasil akhirnya | Sepuluh pengujian lulus, 300 posisi hasil di layar sama dengan `results/top10.csv`, dan tidak ada yang keluar layar pada lebar 320 sampai 1440 px |
 | 7 | 24 Des 2026 | Memasang versi Streamlit | Kueri bebas bisa dipakai online dengan model MiniLM yang asli. Sepuluh kueri uji dijalankan ulang di sana, 300 dari 300 posisi sama dengan `results/top10.csv` |
 | 8 | 24 Des 2026 | Merapikan repo | README disusun ulang, dan Vercel di repo ini diatur supaya hanya memasang folder `web/` |
+| 9 | 24 Des 2026 | Mengganti huruf judul | Climate Crisis diganti Dela Gothic One karena kurang terbaca. Teks di Beranda juga dibuat lebih besar dan tebal |
 
 ### Yang berubah
 
@@ -28,7 +29,7 @@ Siapa mengerjakan apa di repo Rimbun, yang terbaru di atas. Setiap perubahan dic
 | Bandingkan | Tab di halaman hasil dan contoh singkat di beranda | Halaman sendiri berisi tiga kolom, dengan garis yang menghubungkan artikel yang sama |
 | Evaluasi | Jendela kecil berisi angka | Halaman sendiri. Satu bunga adalah satu hasil, berwarna kalau berlabel relevan |
 | Cara kerja | Jendela kecil berisi teks | Halaman sendiri dengan contoh hitungan dari kueri yang dipilih |
-| Huruf | Inter | Climate Crisis untuk judul, Schibsted Grotesk untuk teks |
+| Huruf | Inter | Dela Gothic One untuk judul, Schibsted Grotesk untuk teks |
 | Kueri bebas | Hanya di laptop yang memasang modelnya | Bisa juga online lewat Streamlit |
 
 ### Daftar commit
@@ -50,8 +51,11 @@ Siapa mengerjakan apa di repo Rimbun, yang terbaru di atas. Setiap perubahan dic
 | 13 | `f906ffc` | Sisakan ruang untuk tombol Streamlit di HP | `web/streamlit.js`, `web/style.css` |
 | 14 | `aa316b8` | Rapikan README dan tambah tautan demo | `README.md`, `.gitattributes` |
 | 15 | `139213d` | Catat pekerjaan deploy | `CATATAN_PERUBAHAN.md` |
+| 16 | `1f1a8c6` | Jelaskan deploy Streamlit di README | `README.md`, `CATATAN_PERUBAHAN.md` |
+| 17 | `081e73d` | Perbarui status di catatan perubahan | `CATATAN_PERUBAHAN.md` |
+| 18 | `a1f3617` | Ganti huruf judul supaya lebih mudah dibaca | `web/fonts/`, `web/style.css`, `web/index.html`, `docs/` |
 
-Commit penutup setelah tabel ini hanya merapikan petunjuk deploy di README dan melengkapi tabelnya.
+Nomor 1 sampai 16 masuk lewat PR #3. Commit terakhir hanya memperbarui catatan ini.
 
 ### Yang tidak diubah
 
@@ -63,7 +67,7 @@ Commit penutup setelah tabel ini hanya merapikan petunjuk deploy di README dan m
 
 Font, keduanya berlisensi SIL Open Font License 1.1:
 
-- [Climate Crisis](https://github.com/dancoull/ClimateCrisis)
+- [Dela Gothic One](https://github.com/syakuzen/DelaGothic)
 - [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk)
 
 Referensi tampilan:
