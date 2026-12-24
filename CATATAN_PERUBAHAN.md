@@ -4,7 +4,7 @@ Siapa mengerjakan apa di repo Rimbun, yang terbaru di atas. Setiap perubahan dic
 
 ## Rombak tampilan web (Asfa Ahmad)
 
-24 Desember 2026, di branch `tampilan-hutan`. Semua bagian sudah dipasang, menunggu digabung ke `main`.
+24 Desember 2026, di branch `tampilan-hutan`. Semua bagian sudah dipasang dan sudah online di [rimbun.streamlit.app](https://rimbun.streamlit.app), menunggu digabung ke `main`.
 
 ### Yang sudah dikerjakan
 
@@ -16,6 +16,8 @@ Siapa mengerjakan apa di repo Rimbun, yang terbaru di atas. Setiap perubahan dic
 | 4 | 24 Des 2026 | Memeriksa prototipe | Angka evaluasi sama dengan `results/summary.csv` dan `results/per_query.csv`, bisa dipakai dengan keyboard, kontras teks minimal 4,5:1 |
 | 5 | 24 Des 2026 | Memasang desain ke repo | Satu topik per commit, daftarnya di bawah |
 | 6 | 24 Des 2026 | Memeriksa hasil akhirnya | Sepuluh pengujian lulus, 300 posisi hasil di layar sama dengan `results/top10.csv`, dan tidak ada yang keluar layar pada lebar 320 sampai 1440 px |
+| 7 | 24 Des 2026 | Memasang versi Streamlit | Kueri bebas bisa dipakai online dengan model MiniLM yang asli. Sepuluh kueri uji dijalankan ulang di sana, 300 dari 300 posisi sama dengan `results/top10.csv` |
+| 8 | 24 Des 2026 | Merapikan repo | README disusun ulang, dan Vercel hanya memasang folder `web/` |
 
 ### Yang berubah
 
@@ -27,6 +29,7 @@ Siapa mengerjakan apa di repo Rimbun, yang terbaru di atas. Setiap perubahan dic
 | Evaluasi | Jendela kecil berisi angka | Halaman sendiri. Satu bunga adalah satu hasil, berwarna kalau berlabel relevan |
 | Cara kerja | Jendela kecil berisi teks | Halaman sendiri dengan contoh hitungan dari kueri yang dipilih |
 | Huruf | Inter | Climate Crisis untuk judul, Schibsted Grotesk untuk teks |
+| Kueri bebas | Hanya di laptop yang memasang modelnya | Bisa juga online lewat Streamlit |
 
 ### Daftar commit
 
@@ -41,12 +44,13 @@ Siapa mengerjakan apa di repo Rimbun, yang terbaru di atas. Setiap perubahan dic
 | 7 | `a77d86c` | Rapikan tampilan HP dan pemakaian keyboard | `web/style.css`, `web/app.js`, `web/halaman.js`, `web/kanopi.js` |
 | 8 | `bc84b42` | Tambah pengujian berkas web | `tests/test_web.py` |
 | 9 | `d555e32` | Perbarui README dan gambar tampilan | `README.md`, `docs/` |
+| 10 | `f075def` | Isi kode commit di catatan perubahan | `CATATAN_PERUBAHAN.md` |
+| 11 | `1ed1287` | Tambah versi Streamlit supaya kueri bebas bisa dipakai online | `deploy/`, `.streamlit/config.toml`, `web/streamlit.js`, `web/app.js`, `tests/test_web.py` |
+| 12 | `a6efaad` | Atur Vercel supaya hanya memasang folder web | `vercel.json` |
+| 13 | `f906ffc` | Sisakan ruang untuk tombol Streamlit di HP | `web/streamlit.js`, `web/style.css` |
+| 14 | `aa316b8` | Rapikan README dan tambah tautan demo | `README.md`, `.gitattributes` |
 
-Kode di tabel ini diisi lewat satu commit penutup.
-
-### Yang belum dicoba
-
-- Pencarian bebas dengan `python server.py --live` baru dicoba memakai pengganti model, belum dengan model MiniLM yang asli. Perlu dicoba sekali di laptop yang modelnya sudah terunduh, dengan topik di luar sepuluh contoh.
+Tabel ini diperbarui lewat commit terakhir, yaitu "Catat pekerjaan deploy".
 
 ### Yang tidak diubah
 
