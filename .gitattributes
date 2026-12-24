@@ -1,0 +1,3 @@
+# Data buatan skrip disembunyikan dari diff, dan notebook tidak dihitung sebagai bahasa utama repo.
+web/peta.json linguist-generated
+*.ipynb linguist-documentation
