@@ -1,8 +1,8 @@
 /* Rimbun: satu tanah terang, satu hutan. Kuning, ungu, dan jingga hanya dipakai untuk menandai metode. */
 
 @font-face {
-  font-family: "Dela Gothic One";
-  src: url("fonts/dela-gothic-one.woff2") format("woff2");
+  font-family: "Chango";
+  src: url("fonts/chango.woff2") format("woff2");
   font-weight: 400;
   font-display: swap;
 }
@@ -65,7 +65,7 @@ main { position: relative; z-index: 1; }
 }
 
 .merek {
-  font-family: "Dela Gothic One", "Arial Black", sans-serif;
+  font-family: "Chango", "Arial Black", sans-serif;
   font-weight: 400;
   line-height: 1;
 }
@@ -117,8 +117,8 @@ body:not([data-halaman="beranda"], [data-halaman="hasil"]) #hutan { opacity: 0; 
 }
 
 .rumpang .merek {
-  margin: 0 -0.05em;
-  font-size: calc(var(--l) / 4.38); /* selebar kolom cari */
+  margin: 0 -0.06em;
+  font-size: calc(var(--l) / 5.05); /* selebar kolom cari */
   white-space: nowrap;
 }
 
@@ -252,7 +252,7 @@ body:not([data-halaman="beranda"], [data-halaman="hasil"]) #hutan { opacity: 0; 
   display: flex;
   align-items: center;
   min-height: 44px;
-  margin-left: -0.04em;
+  margin-left: -0.055em;
   font-size: 29px;
   text-decoration: none;
 }
@@ -329,7 +329,7 @@ main > section:not(.beranda) { animation: muncul 0.45s ease both; }
 
 .baris.aktif { background: var(--teduh); box-shadow: -14px 0 0 var(--teduh), 14px 0 0 var(--teduh); }
 
-.nomor { margin-left: -0.04em; font-size: 34px; }
+.nomor { margin-left: -0.055em; font-size: 34px; }
 .nomor.dua { padding-top: 7px; font-size: 27px; }
 
 .baris-judul {
@@ -371,7 +371,7 @@ a.baris-judul:hover { text-decoration: underline; text-decoration-thickness: 2px
 
 .lembar { max-width: 1440px; margin: 0 auto; padding: 28px var(--pinggir) 90px; }
 .lembar-atas { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 40px; }
-.judul-besar { margin-left: -0.04em; font-size: clamp(38px, 5.4vw, 76px); line-height: 1.02; }
+.judul-besar { margin-left: -0.055em; font-size: clamp(36px, 4.9vw, 70px); line-height: 1.02; }
 .pengantar { max-width: 62ch; margin-top: 18px; font-size: 19px; text-wrap: pretty; }
 .catatan { max-width: 70ch; margin-top: 22px; color: var(--lumut); font-size: 16px; }
 
@@ -407,7 +407,7 @@ a.baris-judul:hover { text-decoration: underline; text-decoration-thickness: 2px
   transition: opacity 0.2s;
 }
 
-.sel .merek { font-size: 19px; }
+.sel .merek { font-family: inherit; font-size: 20px; font-weight: 900; } /* angka Chango sekecil ini kurang terbaca */
 
 .sel .judul {
   display: -webkit-box;
@@ -432,7 +432,7 @@ a.baris-judul:hover { text-decoration: underline; text-decoration-thickness: 2px
 .taman tbody tr { height: 64px; border-top: 1px solid var(--garis); }
 .taman thead th { padding-bottom: 14px; vertical-align: bottom; }
 .taman thead b { display: block; font-size: 20px; font-weight: 800; line-height: 1.2; }
-.taman thead .merek { display: block; margin: 0 0 6px -0.04em; font-size: clamp(34px, 4.4vw, 60px); }
+.taman thead .merek { display: block; margin: 0 0 6px -0.055em; font-size: clamp(34px, 4.4vw, 60px); }
 .taman thead small { color: var(--lumut); font-size: 15px; }
 .taman tbody a { display: flex; align-items: center; min-height: 48px; font-weight: 600; line-height: 1.25; text-decoration: none; }
 .taman tbody a:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
@@ -671,7 +671,6 @@ a.baris-judul:hover { text-decoration: underline; text-decoration-thickness: 2px
 
 @media (min-width: 500px) and (max-width: 960px) and (max-height: 480px) {
   .rumpang { --l: min(440px, 62vw); }
-  .rumpang .merek { font-size: calc(var(--l) / 5.2); }
   .sub { margin-top: 6px; font-size: 15.5px; }
   .cari { margin-top: 12px; }
   .ke-mana { margin-top: 2px; }
