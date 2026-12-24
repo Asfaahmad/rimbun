@@ -1,8 +1,8 @@
 /* Rimbun: satu tanah terang, satu hutan. Kuning, ungu, dan jingga hanya dipakai untuk menandai metode. */
 
 @font-face {
-  font-family: "Climate Crisis";
-  src: url("fonts/climate-crisis.woff2") format("woff2");
+  font-family: "Dela Gothic One";
+  src: url("fonts/dela-gothic-one.woff2") format("woff2");
   font-weight: 400;
   font-display: swap;
 }
@@ -64,11 +64,9 @@ main { position: relative; z-index: 1; }
   white-space: nowrap;
 }
 
-/* Sumbu YEAR mengikuti luas es laut Arktik: 1979 paling tebal, 2050 paling tipis. */
 .merek {
-  font-family: "Climate Crisis", "Arial Black", sans-serif;
+  font-family: "Dela Gothic One", "Arial Black", sans-serif;
   font-weight: 400;
-  font-variation-settings: "YEAR" 2026;
   line-height: 1;
 }
 
@@ -119,18 +117,12 @@ body:not([data-halaman="beranda"], [data-halaman="hasil"]) #hutan { opacity: 0; 
 }
 
 .rumpang .merek {
-  margin: 0 -0.03em 0 -0.095em;
-  font-size: calc(var(--l) / 5.14);
+  margin: 0 -0.05em;
+  font-size: calc(var(--l) / 4.38); /* selebar kolom cari */
   white-space: nowrap;
-  animation: meleleh 2.6s cubic-bezier(0.3, 0.1, 0.3, 1) both;
 }
 
-@keyframes meleleh {
-  from { font-variation-settings: "YEAR" 1979; }
-  to { font-variation-settings: "YEAR" 2026; }
-}
-
-.sub { margin-top: 16px; font-size: 19px; text-wrap: balance; }
+.sub { margin-top: 22px; font-size: 22px; font-weight: 500; text-wrap: balance; }
 
 .cari {
   display: flex;
@@ -260,9 +252,8 @@ body:not([data-halaman="beranda"], [data-halaman="hasil"]) #hutan { opacity: 0; 
   display: flex;
   align-items: center;
   min-height: 44px;
-  margin-left: -0.06em;
+  margin-left: -0.04em;
   font-size: 29px;
-  font-variation-settings: "YEAR" 1994; /* huruf kecil dibuat lebih tebal supaya terbaca */
   text-decoration: none;
 }
 
@@ -338,7 +329,7 @@ main > section:not(.beranda) { animation: muncul 0.45s ease both; }
 
 .baris.aktif { background: var(--teduh); box-shadow: -14px 0 0 var(--teduh), 14px 0 0 var(--teduh); }
 
-.nomor { margin-left: -0.06em; padding-top: 2px; font-size: 36px; font-variation-settings: "YEAR" 2006; }
+.nomor { margin-left: -0.04em; font-size: 34px; }
 .nomor.dua { padding-top: 7px; font-size: 27px; }
 
 .baris-judul {
@@ -376,11 +367,11 @@ a.baris-judul:hover { text-decoration: underline; text-decoration-thickness: 2px
 
 /* ---------- halaman Bandingkan, Evaluasi, dan Cara kerja ---------- */
 
-.ke-mana { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 28px; margin-top: 14px; }
+.ke-mana { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 28px; margin-top: 14px; font-weight: 600; }
 
 .lembar { max-width: 1440px; margin: 0 auto; padding: 28px var(--pinggir) 90px; }
 .lembar-atas { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 40px; }
-.judul-besar { margin-left: -0.08em; font-size: clamp(38px, 5.6vw, 80px); line-height: 1.02; }
+.judul-besar { margin-left: -0.04em; font-size: clamp(38px, 5.4vw, 76px); line-height: 1.02; }
 .pengantar { max-width: 62ch; margin-top: 18px; font-size: 19px; text-wrap: pretty; }
 .catatan { max-width: 70ch; margin-top: 22px; color: var(--lumut); font-size: 16px; }
 
@@ -416,7 +407,7 @@ a.baris-judul:hover { text-decoration: underline; text-decoration-thickness: 2px
   transition: opacity 0.2s;
 }
 
-.sel .merek { font-size: 19px; font-variation-settings: "YEAR" 1994; }
+.sel .merek { font-size: 19px; }
 
 .sel .judul {
   display: -webkit-box;
@@ -441,7 +432,7 @@ a.baris-judul:hover { text-decoration: underline; text-decoration-thickness: 2px
 .taman tbody tr { height: 64px; border-top: 1px solid var(--garis); }
 .taman thead th { padding-bottom: 14px; vertical-align: bottom; }
 .taman thead b { display: block; font-size: 20px; font-weight: 800; line-height: 1.2; }
-.taman thead .merek { display: block; margin: 4px 0 2px -0.06em; font-size: clamp(34px, 4.4vw, 60px); }
+.taman thead .merek { display: block; margin: 0 0 6px -0.04em; font-size: clamp(34px, 4.4vw, 60px); }
 .taman thead small { color: var(--lumut); font-size: 15px; }
 .taman tbody a { display: flex; align-items: center; min-height: 48px; font-weight: 600; line-height: 1.25; text-decoration: none; }
 .taman tbody a:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
@@ -580,12 +571,12 @@ a.baris-judul:hover { text-decoration: underline; text-decoration-thickness: 2px
 
   .menu-bawah a[aria-current="page"] { border-top-color: var(--hutan); }
 
-  .sub { margin-top: 12px; font-size: 17.5px; }
+  .sub { margin-top: 14px; font-size: 18.5px; }
   .cari input { height: 46px; padding: 0 10px; font-size: 17px; }
   .tombol { min-height: 46px; padding: 0 18px; }
   .saran { grid-template-columns: 1fr; margin-top: 6px; }
   .saran button { padding: 6px 10px; }
-  .ke-mana { gap: 0 20px; margin-top: 8px; }
+  .ke-mana { gap: 0 16px; margin-top: 8px; font-size: 16px; }
   .beranda.terbuka { place-items: start center; padding: 40px 0 30px; }
   .beranda.terbuka .papan { display: none; }
   .papan { right: 16px; bottom: calc(16px + var(--bawah, 0px)); left: 16px; max-width: none; padding: 8px 14px; }
@@ -679,10 +670,12 @@ a.baris-judul:hover { text-decoration: underline; text-decoration-thickness: 2px
 /* HP yang dipegang mendatar. Lebar minimalnya supaya tidak aktif saat keyboard terbuka di HP tegak. */
 
 @media (min-width: 500px) and (max-width: 960px) and (max-height: 480px) {
-  .rumpang { --l: min(440px, 54vw); }
-  .sub { margin-top: 8px; font-size: 16.5px; }
+  .rumpang { --l: min(440px, 62vw); }
+  .rumpang .merek { font-size: calc(var(--l) / 5.2); }
+  .sub { margin-top: 6px; font-size: 15.5px; }
   .cari { margin-top: 12px; }
-  .papan { right: auto; bottom: 10px; left: 12px; padding: 0 14px; }
+  .ke-mana { margin-top: 2px; }
+  .papan { right: auto; bottom: 6px; left: 12px; padding: 0 14px; }
   .papan #hitungan { display: none; }
 
   .papan.buka {
