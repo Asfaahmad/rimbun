@@ -19,6 +19,7 @@ Siapa mengerjakan apa di repo Rimbun, yang terbaru di atas. Setiap perubahan dic
 | 7 | 24 Des 2026 | Memasang versi Streamlit | Kueri bebas bisa dipakai online dengan model MiniLM yang asli. Sepuluh kueri uji dijalankan ulang di sana, 300 dari 300 posisi sama dengan `results/top10.csv` |
 | 8 | 24 Des 2026 | Merapikan repo | README disusun ulang, dan Vercel di repo ini diatur supaya hanya memasang folder `web/` |
 | 9 | 24 Des 2026 | Mengganti huruf judul | Climate Crisis diganti karena kurang terbaca. Setelah mencoba Dela Gothic One, dipilih Chango. Teks di Beranda juga dibuat lebih besar dan tebal |
+| 10 | 24 Des 2026 | Membersihkan file | Formulir peninjauan yang masih kosong dihapus. Notebook membuatnya lagi setiap kali dijalankan |
 
 ### Yang berubah
 
@@ -56,8 +57,10 @@ Siapa mengerjakan apa di repo Rimbun, yang terbaru di atas. Setiap perubahan dic
 | 18 | `a1f3617` | Ganti huruf judul supaya lebih mudah dibaca | `web/fonts/`, `web/style.css`, `web/index.html`, `docs/` |
 | 19 | `a4cdc8c` | Catat penggantian huruf judul | `CATATAN_PERUBAHAN.md` |
 | 20 | `8a0fea8` | Ganti huruf judul ke Chango | `web/fonts/`, `web/style.css`, `web/index.html`, `docs/` |
+| 21 | `74c6cde` | Catat pilihan huruf Chango | `CATATAN_PERUBAHAN.md` |
+| 22 | `4e746a5` | Hapus formulir peninjauan yang kosong | `results/review_template.csv`, `README.md` |
 
-Nomor 1 sampai 16 masuk lewat PR #3. Commit terakhir hanya memperbarui catatan ini.
+Nomor 1 sampai 16 masuk lewat PR #3, nomor 18 sampai 21 lewat PR #4, dan nomor 22 lewat PR #5. Commit terakhir hanya memperbarui catatan ini.
 
 ### Yang tidak diubah
 
