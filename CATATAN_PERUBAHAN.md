@@ -1,10 +1,10 @@
 # Catatan perubahan
 
-Siapa mengerjakan apa di repo Rimbun, yang terbaru di atas. Setiap perubahan dicatat di sini sebelum di-push, lalu kode commit-nya diisi setelah masuk ke GitHub.
+Siapa mengerjakan apa di repo Rimbun, yang terbaru di atas. Setiap perubahan dicatat di sini beserta kode commit-nya.
 
 ## Rombak tampilan web (Asfa Ahmad)
 
-Mulai 24 Desember 2026. Prototipe sudah disetujui, sekarang dipasang bertahap ke repo.
+24 Desember 2026, di branch `tampilan-hutan`. Semua bagian sudah dipasang, menunggu digabung ke `main`.
 
 ### Yang sudah dikerjakan
 
@@ -14,6 +14,8 @@ Mulai 24 Desember 2026. Prototipe sudah disetujui, sekarang dipasang bertahap ke
 | 2 | 24 Des 2026 | Menyiapkan data peta hutan dari vektor MiniLM di `data/` | Letak 350 artikel, hasil 10 kueri uji, dan kata yang cocok dalam satu berkas JSON |
 | 3 | 24 Des 2026 | Membuat prototipe untuk laptop dan HP | Lima halaman: Beranda, Hasil, Bandingkan, Evaluasi, Cara kerja |
 | 4 | 24 Des 2026 | Memeriksa prototipe | Angka evaluasi sama dengan `results/summary.csv` dan `results/per_query.csv`, bisa dipakai dengan keyboard, kontras teks minimal 4,5:1 |
+| 5 | 24 Des 2026 | Memasang desain ke repo | Satu topik per commit, daftarnya di bawah |
+| 6 | 24 Des 2026 | Memeriksa hasil akhirnya | Sepuluh pengujian lulus, 300 posisi hasil di layar sama dengan `results/top10.csv`, dan tidak ada yang keluar layar pada lebar 320 sampai 1440 px |
 
 ### Yang berubah
 
@@ -26,27 +28,31 @@ Mulai 24 Desember 2026. Prototipe sudah disetujui, sekarang dipasang bertahap ke
 | Cara kerja | Jendela kecil berisi teks | Halaman sendiri dengan contoh hitungan dari kueri yang dipilih |
 | Huruf | Inter | Climate Crisis untuk judul, Schibsted Grotesk untuk teks |
 
-### Rencana commit
+### Daftar commit
 
-Dikerjakan di branch `tampilan-hutan`, satu topik per commit.
+| No | Kode | Pesan commit | Berkas utama |
+| ---: | --- | --- | --- |
+| 1 | `6883cc9` | Tambah catatan perubahan | `CATATAN_PERUBAHAN.md` |
+| 2 | `a6ec865` | Tambah font Climate Crisis dan Schibsted Grotesk beserta lisensinya | `web/fonts/` |
+| 3 | `0670506` | Tambah data peta hutan dan skrip pembuatnya | `web/peta.json`, `scripts/buat_peta.py` |
+| 4 | `f2bbbb1` | Gambar hutan 350 artikel | `web/kanopi.js` |
+| 5 | `96683ec` | Ganti tampilan Beranda dan Hasil | `web/index.html`, `web/style.css`, `web/app.js`, `web/favicon.svg`. Font Inter dihapus |
+| 6 | `d78a9e4` | Tambah halaman Bandingkan, Evaluasi, dan Cara kerja | `web/halaman.js`, `web/index.html`, `web/style.css` |
+| 7 | `a77d86c` | Rapikan tampilan HP dan pemakaian keyboard | `web/style.css`, `web/app.js`, `web/halaman.js`, `web/kanopi.js` |
+| 8 | `bc84b42` | Tambah pengujian berkas web | `tests/test_web.py` |
+| 9 | `d555e32` | Perbarui README dan gambar tampilan | `README.md`, `docs/` |
 
-| No | Pesan commit | Berkas | Status | Kode |
-| ---: | --- | --- | --- | --- |
-| 1 | Tambah catatan perubahan | `CATATAN_PERUBAHAN.md` | Siap | |
-| 2 | Tambah font Climate Crisis dan Schibsted Grotesk beserta lisensinya | `web/fonts/` | Siap | |
-| 3 | Tambah data peta hutan dan skrip pembuatnya | `web/peta.json`, `scripts/buat_peta.py` | Data siap, skrip perlu dirapikan | |
-| 4 | Gambar hutan 350 artikel | `web/kanopi.js` | Siap | |
-| 5 | Ganti tampilan Beranda dan Hasil | `web/index.html`, `web/style.css`, `web/app.js` | Rencana | |
-| 6 | Tambah halaman Bandingkan, Evaluasi, dan Cara kerja | Sama dengan nomor 5 | Rencana | |
-| 7 | Rapikan tampilan HP dan pemakaian keyboard | Sama dengan nomor 5 | Rencana | |
-| 8 | Tambah pengujian berkas web | `tests/test_web.py` | Rencana | |
-| 9 | Perbarui README dan gambar tampilan | `README.md` | Rencana | |
+Kode di tabel ini diisi lewat satu commit penutup.
+
+### Yang belum dicoba
+
+- Pencarian bebas dengan `python server.py --live` baru dicoba memakai pengganti model, belum dengan model MiniLM yang asli. Perlu dicoba sekali di laptop yang modelnya sudah terunduh, dengan topik di luar sepuluh contoh.
 
 ### Yang tidak diubah
 
 - `engine.py`, termasuk rumus BM25, Semantic, dan RRF.
 - Isi `data/`, `evaluation/`, `results/`, dan `notebooks/`.
-- Alamat server `/info` dan `/find`, supaya mode arsip dan mode langsung tetap bisa dipakai.
+- `server.py`, jadi alamat `/info` dan `/find` untuk mode arsip dan mode langsung tetap sama.
 
 ### Sumber
 
