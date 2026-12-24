@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="style.css">
   <script src="kanopi.js" defer></script>
   <script src="app.js" defer></script>
+  <script src="halaman.js" defer></script>
 </head>
 <body data-halaman="beranda">
 
@@ -58,6 +59,9 @@
     <a class="merek" href="#/" aria-label="Rimbun, kembali ke pencarian">Rimbun</a>
     <nav class="menu" aria-label="Halaman">
       <a href="#/" data-ke="hasil">Cari topik</a>
+      <a href="#/bandingkan" data-ke="bandingkan">Bandingkan metode</a>
+      <a href="#/evaluasi" data-ke="evaluasi">Evaluasi</a>
+      <a href="#/cara-kerja" data-ke="cara-kerja">Cara kerja</a>
     </nav>
   </header>
 
@@ -73,6 +77,11 @@
         </form>
         <p class="pesan" id="pesan" role="status"></p>
         <ul class="saran" id="saran" aria-label="Sepuluh kueri uji" hidden></ul>
+        <nav class="ke-mana" aria-label="Halaman lain">
+          <a class="tautan" href="#/bandingkan" data-ke="bandingkan">Bandingkan metode</a>
+          <a class="tautan" href="#/evaluasi" data-ke="evaluasi">Evaluasi</a>
+          <a class="tautan" href="#/cara-kerja" data-ke="cara-kerja">Cara kerja</a>
+        </nav>
       </div>
 
       <section class="papan isi" id="papan" aria-label="Keterangan hutan">
@@ -132,6 +141,79 @@
         </div>
       </div>
       <p class="ket-peta" id="ket-peta"></p>
+    </section>
+
+    <section class="lembar isi" data-bagian="bandingkan" hidden>
+      <div class="lembar-atas">
+        <h1 class="merek judul-besar" tabindex="-1">Bandingkan</h1>
+        <div class="pilih-kueri">
+          <label for="kueri-banding">Kueri</label>
+          <select id="kueri-banding"></select>
+          <div class="jumlah" id="jumlah-banding" role="group" aria-label="Jumlah hasil">
+            <button type="button" data-jumlah="5">5 teratas</button>
+            <button type="button" data-jumlah="10">10 teratas</button>
+          </div>
+        </div>
+      </div>
+      <p class="pengantar" id="ringkas-banding"></p>
+      <div class="banding" id="banding"></div>
+      <p class="catatan" id="catatan-banding"></p>
+    </section>
+
+    <section class="lembar isi" data-bagian="evaluasi" hidden>
+      <h1 class="merek judul-besar" tabindex="-1">Evaluasi</h1>
+      <p class="pengantar">Sepuluh kueri diuji, masing-masing diambil lima hasil teratas. Satu bunga adalah satu hasil: bunga berwarna berlabel relevan, bunga kosong tidak.</p>
+      <table class="taman">
+        <thead><tr id="taman-kepala"><td></td></tr></thead>
+        <tbody id="taman-kueri"></tbody>
+        <tbody id="taman-ukuran"></tbody>
+      </table>
+      <p class="catatan">Label relevan dibuat otomatis dari judul dan 1.600 karakter awal artikel, belum dinilai manusia. Cara ini bisa menguntungkan BM25 karena sama-sama mencocokkan kata.</p>
+    </section>
+
+    <section class="lembar isi" data-bagian="cara-kerja" hidden>
+      <div class="lembar-atas">
+        <h1 class="merek judul-besar" tabindex="-1">Cara kerja</h1>
+        <div class="pilih-kueri">
+          <label for="kueri-cara">Contoh kueri</label>
+          <select id="kueri-cara"></select>
+        </div>
+      </div>
+      <section class="cara">
+        <div>
+          <h2><svg class="bunga m-bm25" width="40" height="40" aria-hidden="true"><use href="#bunga-bm25"/></svg>BM25 mencari kata yang sama</h2>
+          <p>Kueri dipecah menjadi kata dasar, lalu dicari di semua artikel. Kata yang jarang ada di koleksi bernilai lebih besar daripada kata yang ada di mana-mana.</p>
+        </div>
+        <div class="bukti">
+          <h3>Bobot tiap kata di kueri ini</h3>
+          <div class="m-bm25" id="bukti-kata"></div>
+        </div>
+      </section>
+      <section class="cara">
+        <div>
+          <h2><svg class="bunga m-semantic" width="40" height="40" aria-hidden="true"><use href="#bunga-semantic"/></svg>Semantic mencari makna yang dekat</h2>
+          <p>Model MiniLM mengubah kueri dan setiap artikel menjadi 384 angka. Semakin searah angka-angkanya, semakin mirip maknanya, walaupun katanya berbeda.</p>
+        </div>
+        <div class="bukti">
+          <h3>Empat artikel paling mirip, nilai tertinggi 1</h3>
+          <div class="m-semantic" id="bukti-makna"></div>
+        </div>
+      </section>
+      <section class="cara">
+        <div>
+          <h2><svg class="bunga m-hybrid" width="40" height="40" aria-hidden="true"><use href="#bunga-hybrid"/></svg>Hybrid menggabungkan dua urutan itu</h2>
+          <p>Skor BM25 dan Semantic berbeda skala, jadi tidak dijumlahkan langsung. Yang dipakai hanya posisinya: 1 dibagi (60 + posisi), lalu keduanya dijumlahkan.</p>
+        </div>
+        <div class="bukti" id="bukti-rrf"></div>
+      </section>
+      <section class="cara">
+        <h2>Letak pohon</h2>
+        <p>Letaknya dihitung dari 384 angka yang sama, diringkas menjadi dua dimensi dengan t-SNE. Pohon yang berdekatan biasanya bertopik mirip, tetapi jaraknya hanya perkiraan.</p>
+      </section>
+      <footer class="kaki">
+        <p>Ahmad Hamdan Hamidiy dan Asfa Ahmad, Informatika UMM. Tugas Temu Kembali Informasi kelas C, kelompok 21.</p>
+        <p>Teks artikel milik Greeners.co, dipakai untuk studi akademik.</p>
+      </footer>
     </section>
   </main>
 

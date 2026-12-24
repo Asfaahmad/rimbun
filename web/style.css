@@ -92,8 +92,10 @@ main { position: relative; z-index: 1; }
   top: 0;
   left: 0;
   pointer-events: none;
-  transition: opacity 0.35s ease;
+  transition: opacity 0.35s ease, visibility 0.35s;
 }
+
+body:not([data-halaman="beranda"], [data-halaman="hasil"]) #hutan { opacity: 0; visibility: hidden; }
 
 .tanpa-js { padding: 40px var(--pinggir); }
 
@@ -368,3 +370,143 @@ a.baris-judul:hover { text-decoration: underline; text-decoration-thickness: 2px
   text-wrap: balance;
   pointer-events: none;
 }
+
+/* ---------- halaman Bandingkan, Evaluasi, dan Cara kerja ---------- */
+
+.ke-mana { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 28px; margin-top: 14px; }
+
+.lembar { max-width: 1440px; margin: 0 auto; padding: 28px var(--pinggir) 90px; }
+.lembar-atas { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 40px; }
+.judul-besar { margin-left: -0.08em; font-size: clamp(38px, 5.6vw, 80px); line-height: 1.02; }
+.pengantar { max-width: 62ch; margin-top: 18px; font-size: 19px; text-wrap: pretty; }
+.catatan { max-width: 70ch; margin-top: 22px; color: var(--lumut); font-size: 16px; }
+
+.pilih-kueri { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-weight: 600; }
+
+.pilih-kueri select {
+  max-width: 100%;
+  min-height: 48px;
+  padding: 0 44px 0 16px;
+  appearance: none;
+  background: var(--putih) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' fill='none' stroke='%23143D2F' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 1.5 7 7l5.5-5.5'/%3E%3C/svg%3E") no-repeat right 16px center;
+  border: 2px solid var(--hutan);
+  border-radius: 10px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+}
+
+/* Bandingkan: tiga kolom dan dua jalur garis di antaranya. */
+.banding { display: grid; grid-template-columns: minmax(0, 1fr) 92px minmax(0, 1fr) 92px minmax(0, 1fr); margin-top: 30px; }
+.kolom-kepala { display: flex; align-items: center; gap: 12px; }
+.kolom-kepala h2 { font-size: 22px; font-weight: 800; line-height: 1.15; }
+.kolom-kepala p { color: var(--lumut); font-size: 15px; }
+.pulau { display: block; margin: 12px auto 10px; }
+
+.sel {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) 24px;
+  gap: 12px;
+  align-items: center;
+  height: 78px; /* sama dengan TINGGI_BARIS di halaman.js */
+  border-top: 1px solid var(--garis);
+  text-decoration: none;
+  transition: opacity 0.2s;
+}
+
+.sel .merek { font-size: 19px; font-variation-settings: "YEAR" 1994; }
+
+.sel .judul {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.28;
+}
+
+.sel.nyala { background: var(--teduh); }
+.jalur { display: block; align-self: end; width: 92px; overflow: visible; }
+.jalur path { fill: none; stroke-width: 3; stroke-linecap: round; transition: opacity 0.2s; }
+.jalur path.nyala { stroke: var(--hutan); stroke-width: 5; }
+.samar { opacity: 0.28; }
+
+/* Evaluasi: satu bunga untuk satu hasil. */
+.taman { width: 100%; margin-top: 34px; border-collapse: collapse; table-layout: fixed; }
+.taman th, .taman td { padding: 0 28px 0 0; font-weight: 400; text-align: left; vertical-align: middle; }
+.taman tr > :first-child { width: 29.4%; }
+.taman tbody tr { height: 64px; border-top: 1px solid var(--garis); }
+.taman thead th { padding-bottom: 14px; vertical-align: bottom; }
+.taman thead b { display: block; font-size: 20px; font-weight: 800; line-height: 1.2; }
+.taman thead .merek { display: block; margin: 4px 0 2px -0.06em; font-size: clamp(34px, 4.4vw, 60px); }
+.taman thead small { color: var(--lumut); font-size: 15px; }
+.taman tbody a { display: flex; align-items: center; min-height: 48px; font-weight: 600; line-height: 1.25; text-decoration: none; }
+.taman tbody a:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+
+.lima { display: flex; gap: 9px; }
+.lima .bunga { width: 38px; height: 38px; animation: mekar 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) var(--tunda) both; }
+
+@keyframes mekar { from { opacity: 0; transform: scale(0.2) rotate(-70deg); } }
+
+#taman-ukuran::before { content: ""; display: block; height: 46px; }
+#taman-ukuran th, #taman-ukuran td { padding-block: 16px; vertical-align: top; }
+#taman-ukuran b { display: block; font-size: 18px; font-weight: 800; }
+#taman-ukuran small { display: block; max-width: 36ch; color: var(--lumut); font-size: 15.5px; }
+.nilai { display: flex; align-items: center; gap: 9px; font-size: 24px; font-weight: 800; }
+
+/* Cara kerja: penjelasan di kiri, hitungan asli di kanan. */
+.cara {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 20px 70px;
+  padding: 38px 0;
+  border-top: 1px solid var(--garis);
+}
+
+.lembar-atas + .cara { margin-top: 34px; }
+
+.cara h2 {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  font-size: clamp(25px, 2.7vw, 36px);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.cara h2 + p { max-width: 60ch; text-wrap: pretty; }
+.cara div > h2 + p { max-width: 46ch; margin-top: 12px; }
+.bukti h3 { margin-bottom: 16px; font-size: 16.5px; font-weight: 700; line-height: 1.4; }
+
+.bukti-baris {
+  display: grid;
+  grid-template-columns: minmax(0, 250px) minmax(0, 1fr) 56px;
+  gap: 14px;
+  align-items: center;
+  margin-top: 12px;
+  font-size: 16.5px;
+  line-height: 1.3;
+}
+
+#bukti-makna .bukti-baris { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 62px; }
+.bukti-baris small { display: block; color: var(--lumut); font-size: 14.5px; }
+.bukti-baris b { text-align: right; }
+
+.batang {
+  height: 18px;
+  background: var(--isi);
+  border: 1.5px solid var(--hutan);
+  border-radius: 3px;
+  transform-origin: left;
+  animation: panjang 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes panjang { from { transform: scaleX(0); } }
+
+.hitung { display: grid; grid-template-columns: repeat(3, auto); gap: 10px 26px; justify-content: start; align-items: center; }
+.hitung .jumlahnya { grid-column: 1 / -1; padding-top: 12px; border-top: 2px solid var(--hutan); font-weight: 700; }
+
+.kaki { padding-top: 20px; border-top: 1px solid var(--garis); color: var(--lumut); font-size: 15px; }
+.kaki p + p { margin-top: 4px; }

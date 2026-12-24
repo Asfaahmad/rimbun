@@ -474,17 +474,19 @@
 
   /* ---------- alamat halaman: #/hasil?q=sampah+plastik&metode=BM25 ---------- */
 
+  // punyaKueri: kuerinya ikut di alamat. butuhHasil: tampil setelah pencarian selesai.
+  // halaman.js menambahkan Bandingkan, Evaluasi, dan Cara kerja ke daftar ini.
   const HALAMAN = {
     beranda: { judul: () => 'Rimbun', tampil: tampilkanBeranda },
-    hasil: { judul: () => `${data.teks} | Rimbun`, butuhKueri: true, tampil: tampilkanHasil },
+    hasil: { judul: () => `${data.teks} | Rimbun`, punyaKueri: true, butuhHasil: true, tampil: tampilkanHasil },
   };
 
   function alamat({ halaman, kueri, metode, jumlah }) {
     if (halaman === 'beranda') return '#/';
     const p = new URLSearchParams();
-    if (HALAMAN[halaman].butuhKueri) p.set('q', kueri);
+    if (HALAMAN[halaman].punyaKueri) p.set('q', kueri);
     if (halaman === 'hasil') p.set('metode', metode);
-    if (HALAMAN[halaman].butuhKueri && jumlah === 10) p.set('jumlah', 10);
+    if (HALAMAN[halaman].butuhHasil && jumlah === 10) p.set('jumlah', 10);
     return `#/${halaman}${p.size ? `?${p}` : ''}`;
   }
 
@@ -499,8 +501,11 @@
     };
   }
 
-  function buka(ubahan) {
-    history.pushState(null, '', alamat({ ...keadaan, ...ubahan }));
+  /** ganti: true memperbarui alamat tanpa menambah riwayat tombol kembali. */
+  function buka(ubahan, { ganti = false } = {}) {
+    const tujuan = alamat({ ...keadaan, ...ubahan });
+    if (ganti) history.replaceState(null, '', tujuan);
+    else history.pushState(null, '', tujuan);
     tampilkan();
   }
 
@@ -510,7 +515,7 @@
     const tujuan = bacaAlamat();
     const ini = ++urutan;
     let galatCari = '';
-    if (HALAMAN[tujuan.halaman].butuhKueri) {
+    if (HALAMAN[tujuan.halaman].butuhHasil) {
       try {
         const jawaban = await cari(tujuan.kueri);
         if (ini !== urutan) return; // sudah pindah halaman lagi selagi menunggu
@@ -595,8 +600,8 @@
 
   // Dipakai halaman.js untuk menambah halaman lain.
   window.Rimbun = {
-    $, $$, el, bunga, HALAMAN, METODE, NAMA_METODE, keadaan,
-    aturJumlah, buka, judulArtikel, kueriUji, posisi, tenang,
+    $, $$, el, bunga, HALAMAN, METODE, NAMA_METODE, KUERI_AWAL, TAUTAN_AMAN, keadaan,
+    alamat, aturJumlah, buka, kueriUji, posisi,
     get data() { return data; },
     get peta() { return peta; },
     artikel: (id) => artikel.get(id),

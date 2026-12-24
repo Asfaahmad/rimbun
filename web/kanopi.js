@@ -604,8 +604,8 @@
       this.perbarui();
     }
 
-    /** daftar: [{ id, nomor, warna }]. Daftar kosong mengembalikan hutan seperti semula. */
-    mekarkan(daftar, { berurutan = true } = {}) {
+    /** daftar: [{ id, nomor, warna }]. Daftar kosong mengembalikan hutan seperti semula, kecuali redup = true. */
+    mekarkan(daftar, { berurutan = true, redup = false } = {}) {
       const hasil = new Map(daftar.map((d) => [d.id, d]));
       for (const p of this.pohon) {
         const d = hasil.get(p.id);
@@ -622,7 +622,7 @@
           p.tundaMekar = 0;
         }
         p.tMekar = d ? 1 : 0;
-        p.tRedup = d || !hasil.size ? 0 : 1;
+        p.tRedup = !d && (hasil.size || redup) ? 1 : 0;
         if (this.tenang) {
           p.mekar = p.tMekar;
           p.redup = p.tRedup;
