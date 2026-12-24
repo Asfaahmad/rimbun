@@ -90,7 +90,7 @@ class WebTest(unittest.TestCase):
             worker = threading.Thread(target=http.serve_forever, daemon=True)
             worker.start()
             try:
-                for nama in ('', 'peta.json', 'kanopi.js', 'app.js', 'halaman.js', 'style.css', 'fonts/climate-crisis.woff2'):
+                for nama in ('', 'peta.json', 'kanopi.js', 'app.js', 'halaman.js', 'style.css', 'fonts/chango.woff2'):
                     with urlopen(f'http://127.0.0.1:{http.server_port}/{nama}') as jawaban:
                         self.assertEqual(jawaban.status, 200, nama)
             finally:
