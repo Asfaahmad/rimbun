@@ -20,13 +20,14 @@ Siapa mengerjakan apa di repo Rimbun, yang terbaru di atas. Setiap perubahan dic
 | 8 | 24 Des 2026 | Merapikan repo | README disusun ulang, dan Vercel di repo ini diatur supaya hanya memasang folder `web/` |
 | 9 | 24 Des 2026 | Mengganti huruf judul | Climate Crisis diganti karena kurang terbaca. Setelah mencoba Dela Gothic One, dipilih Chango. Teks di Beranda juga dibuat lebih besar dan tebal |
 | 10 | 24 Des 2026 | Membersihkan file | Formulir peninjauan yang masih kosong dihapus. Notebook membuatnya lagi setiap kali dijalankan |
+| 11 | 26 Des 2026 | Menampilkan skor di daftar hasil | Tiap hasil menampilkan skor kemiripan, skor BM25, atau skor RRF, termasuk untuk kueri bebas. 300 skor di layar sama dengan `results/top10.csv` |
 
 ### Yang berubah
 
 | Bagian | Sebelumnya | Sesudahnya |
 | --- | --- | --- |
 | Beranda | Latar langit dan kolom cari | Hutan 350 pohon. Satu pohon adalah satu artikel, dan pohonnya menyingkir saat kolom cari dibuka |
-| Hasil | Daftar hasil saja | Daftar di kiri, peta hutan di kanan. Pohon yang menjadi hasil berbunga dan diberi nomor |
+| Hasil | Daftar hasil saja | Daftar di kiri, peta hutan di kanan. Pohon yang menjadi hasil berbunga dan diberi nomor. Skornya tampil di setiap hasil |
 | Bandingkan | Tab di halaman hasil dan contoh singkat di beranda | Halaman sendiri berisi tiga kolom, dengan garis yang menghubungkan artikel yang sama |
 | Evaluasi | Jendela kecil berisi angka | Halaman sendiri. Satu bunga adalah satu hasil, berwarna kalau berlabel relevan |
 | Cara kerja | Jendela kecil berisi teks | Halaman sendiri dengan contoh hitungan dari kueri yang dipilih |
@@ -59,8 +60,9 @@ Siapa mengerjakan apa di repo Rimbun, yang terbaru di atas. Setiap perubahan dic
 | 20 | `8a0fea8` | Ganti huruf judul ke Chango | `web/fonts/`, `web/style.css`, `web/index.html`, `docs/` |
 | 21 | `74c6cde` | Catat pilihan huruf Chango | `CATATAN_PERUBAHAN.md` |
 | 22 | `4e746a5` | Hapus formulir peninjauan yang kosong | `results/review_template.csv`, `README.md` |
+| 23 | `7f34b6b` | Tampilkan skor di daftar hasil | `web/app.js`, `web/style.css`, `deploy/streamlit_app.py`, `tests/test_web.py`, `docs/hasil.jpg` |
 
-Nomor 1 sampai 16 masuk lewat PR #3, nomor 18 sampai 21 lewat PR #4, dan nomor 22 lewat PR #5. Commit terakhir hanya memperbarui catatan ini.
+Nomor 1 sampai 16 masuk lewat PR #3, nomor 18 sampai 21 lewat PR #4, nomor 22 lewat PR #5, dan nomor 23 lewat PR #6. Commit terakhir hanya memperbarui catatan ini.
 
 ### Yang tidak diubah
 
