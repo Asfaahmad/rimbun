@@ -342,7 +342,9 @@ main > section:not(.beranda) { animation: muncul 0.45s ease both; }
 }
 
 a.baris-judul:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
-.baris .meta { margin-top: 5px; }
+.baris .meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 20px; margin-top: 5px; }
+.skor { color: var(--hutan); }
+.skor b { font-size: 17px; font-weight: 800; }
 .baris .cuplikan { margin-top: 8px; font-size: 16px; text-wrap: pretty; }
 
 .jejak { display: flex; flex-wrap: wrap; gap: 6px 26px; margin-top: 12px; font-size: 15px; }
@@ -604,6 +606,8 @@ a.baris-judul:hover { text-decoration: underline; text-decoration-thickness: 2px
   .baris { grid-template-columns: 44px minmax(0, 1fr); gap: 0 8px; padding: 18px 0; }
   .baris.aktif { box-shadow: -10px 0 0 var(--teduh), 10px 0 0 var(--teduh); }
   .baris-judul { font-size: 19px; }
+  .baris .meta { display: block; }
+  .skor { display: block; }
   .nomor { font-size: 28px; }
   .nomor.dua { font-size: 20px; }
 

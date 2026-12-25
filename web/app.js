@@ -13,10 +13,11 @@
   const $ = (pilih, dalam = document) => dalam.querySelector(pilih);
   const $$ = (pilih, dalam = document) => [...dalam.querySelectorAll(pilih)];
 
+  // skor: sebutan dan jumlah angka di belakang koma. Skala ketiganya berbeda, jadi tidak bisa saling dibandingkan.
   const METODE = {
-    BM25: { bunga: 'bm25', jelas: 'Artikel yang memuat kata-kata kueri. Kata yang jarang ada di koleksi dihitung lebih besar.' },
-    Semantic: { bunga: 'semantic', jelas: 'Artikel yang maknanya paling dekat dengan kueri, walaupun katanya tidak persis sama.' },
-    Hybrid: { bunga: 'hybrid', jelas: 'Gabungan urutan BM25 dan Semantic. Artikel yang tinggi di keduanya naik ke atas.' },
+    BM25: { bunga: 'bm25', skor: ['Skor BM25', 2], jelas: 'Artikel yang memuat kata-kata kueri. Kata yang jarang ada di koleksi dihitung lebih besar.' },
+    Semantic: { bunga: 'semantic', skor: ['Kemiripan', 3], jelas: 'Artikel yang maknanya paling dekat dengan kueri, walaupun katanya tidak persis sama. Kemiripan paling tinggi 1.' },
+    Hybrid: { bunga: 'hybrid', skor: ['Skor RRF', 5], jelas: 'Gabungan urutan BM25 dan Semantic. Artikel yang tinggi di keduanya naik ke atas.' },
   };
   const NAMA_METODE = Object.keys(METODE);
   const KATEGORI = { berita: 'Berita', 'ide-inovasi': 'Ide & Inovasi', aksi: 'Aksi' };
@@ -69,6 +70,7 @@
   const bulan = (iso) => `${BULAN[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
   const tanggal = (iso) => `${Number(iso.slice(8, 10))} ${bulan(iso)}`;
   const keterangan = (a) => `${KATEGORI[a.kategori] || a.kategori}, ${tanggal(a.tanggal)}`;
+  const desimal = (angka, digit) => angka.toLocaleString('id-ID', { minimumFractionDigits: digit, maximumFractionDigits: digit });
   const rapikan = (teks) => teks.trim().replace(/\s+/g, ' ');
 
   /* ---------- data dan pencarian ---------- */
@@ -99,7 +101,7 @@
   }
 
   /**
-   * Mengembalikan { teks, hasil: { BM25: [{ id, relevan, cocok }], Semantic: [], Hybrid: [] }, berlabel }.
+   * Mengembalikan { teks, hasil: { BM25: [{ id, skor, relevan, cocok }], Semantic: [], Hybrid: [] }, berlabel }.
    * relevan dan cocok hanya ada untuk sepuluh kueri uji, karena hanya itu yang punya label.
    */
   async function cari(teks) {
@@ -128,7 +130,7 @@
       hasil[m] = baris
         .filter((r) => r.method === m && artikel.has(r.doc_id))
         .sort((a, b) => a.rank - b.rank)
-        .map((r) => ({ id: r.doc_id, ...label.get(r.doc_id) }));
+        .map((r) => ({ id: r.doc_id, skor: Number(r.score), ...label.get(r.doc_id) }));
     }
     const berlabel = Boolean(uji) && NAMA_METODE.every((m) => hasil[m].every((x) => label.has(x.id)));
     const jawaban = { teks: uji ? uji.teks : teks, hasil, berlabel };
@@ -486,6 +488,7 @@
 
   function barisHasil(x, i) {
     const a = artikel.get(x.id);
+    const [sebutan, digit] = METODE[keadaan.metode].skor;
     const jejak = el('div', { class: 'jejak' });
     if (x.cocok) {
       const kata = kueriUji(data.teks).kata.map((k) => (k.akar.some((t) => x.cocok.includes(t))
@@ -506,7 +509,7 @@
     el('span', { class: `merek nomor${i > 8 ? ' dua' : ''}`, 'aria-hidden': 'true' }, String(i + 1)),
     el('div', {},
       judulArtikel(a, 'baris-judul'),
-      el('p', { class: 'meta' }, keterangan(a)),
+      el('p', { class: 'meta' }, el('span', {}, keterangan(a)), el('span', { class: 'skor' }, `${sebutan} `, el('b', {}, desimal(x.skor, digit)))),
       el('p', { class: 'cuplikan' }, a.cuplikan),
       jejak));
   }
@@ -724,7 +727,7 @@
   // Dipakai halaman.js untuk menambah halaman lain.
   window.Rimbun = {
     $, $$, el, bunga, HALAMAN, METODE, NAMA_METODE, KUERI_AWAL, TAUTAN_AMAN, keadaan,
-    alamat, aturJumlah, buka, judulArtikel, kueriUji, posisi, sempit,
+    alamat, aturJumlah, buka, desimal, judulArtikel, kueriUji, posisi, sempit,
     get data() { return data; },
     get peta() { return peta; },
     artikel: (id) => artikel.get(id),

@@ -46,6 +46,12 @@ class WebTest(unittest.TestCase):
                               key=lambda r: int(r['rank']))
                 self.assertEqual([(x['id'], x['relevan']) for x in q['hasil'][metode]],
                                  [(r['doc_id'], int(r['relevant'])) for r in asli], (q['teks'], metode))
+                for x, r in zip(q['hasil'][metode], asli, strict=True):
+                    self.assertAlmostEqual(x['skor'], float(r['score']), places=4, msg=(q['teks'], metode, x['id']))
+
+    def test_skor_ikut_dikirim_untuk_kueri_bebas(self):
+        self.assertIn("'score'", Path('deploy/streamlit_app.py').read_text(encoding='utf-8'))
+        self.assertIn('Number(r.score)', self.js['app.js'])
 
     def test_kata_kueri(self):
         for q, asli in zip(self.peta['kueri'], queries, strict=True):
