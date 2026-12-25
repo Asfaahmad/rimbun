@@ -6,9 +6,7 @@
   'use strict';
 
   const R = window.Rimbun;
-  const { $, $$, el, bunga, METODE, NAMA_METODE, keadaan } = R;
-
-  const desimal = (angka, digit) => angka.toLocaleString('id-ID', { minimumFractionDigits: digit, maximumFractionDigits: digit });
+  const { $, $$, el, bunga, desimal, METODE, NAMA_METODE, keadaan } = R;
 
   /** Mengisi pilihan kueri: sepuluh kueri uji, ditambah kueri bebas yang sedang dibuka. */
   function isiPilihan(select, terpilih) {

@@ -49,7 +49,7 @@ def pencari():
 @st.cache_data(show_spinner=False, max_entries=300)
 def cari(teks: str) -> list[dict]:
     hasil = pencari()(teks, 10)
-    return json.loads(hasil[['doc_id', 'method', 'rank']].to_json(orient='records'))
+    return json.loads(hasil[['doc_id', 'method', 'rank', 'score']].to_json(orient='records'))
 
 
 def jawab(permintaan: dict) -> dict:
